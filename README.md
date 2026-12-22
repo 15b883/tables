@@ -1,6 +1,4 @@
-<p align="center"><img src="assets/icon.png" width="160" alt="Tables Logo"></p>
-
-<h1 align="center">Tables</h1>
+# Tables
 
 <p align="center">
 <picture>
@@ -11,11 +9,11 @@
 
 ## About Tables
 
-Tables is a small, quick spreadsheet for the Mac. It is to Excel what Apple Notes is to Word: open it, type, and it is saved. It keeps the parts of a spreadsheet people use every day:
+Tables is a small, quick spreadsheet for the Mac. It is to Excel what Apple Notes is to Word.
 
 - Over 100 of the functions you already know, from `SUM` and `IF` to `XLOOKUP`.
 - Currency, percent and date formats, text styles and cell colors.
-- Sorting, filling and undo.
+- Sorting, filling, and undo.
 - CSV import and export.
 - Tables kept on your Mac, or in Dropbox, iCloud Drive or any other folder you choose.
 - A built-in MCP server, so your agents can work in your tables with you.
@@ -51,16 +49,3 @@ codex mcp add tables -- /Applications/Tables.app/Contents/MacOS/Tables mcp
 ```
 
 Then ask for something like "Make a table comparing these three quotes". Tables opens by itself if it is closed.
-
-## Syncing Your Tables
-
-Click the button at the bottom of the sidebar and choose a drive or folder. Tables keeps one file per table there, and Dropbox, iCloud Drive or whichever service owns the folder carries them to your other Macs. If a table changes in two places at once, Tables keeps both versions.
-
-## Developing Tables
-
-```bash
-cargo run
-cargo test
-```
-
-The formula engine lives in `src/engine` and knows nothing about the interface. `scripts/web.sh` builds a browser version into `dist/web`.
