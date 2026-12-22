@@ -270,6 +270,24 @@ fn dragging_the_fill_handle_continues_a_series() {
 }
 
 #[test]
+fn the_fill_handle_on_a_kept_header_row_drags_from_below_the_header() {
+    let mut w = Window::blank();
+    w.keys("Monday\n");
+    w.rt.update(|app, tx| {
+        app.command("header", tx);
+    });
+    w.frames(2);
+    w.click_cell("A1");
+    // The lower part of the dot, which hangs below the header over row 2.
+    let (x, y) = w.rt.find("fill-handle").unwrap();
+    w.drag((x, y + 4.0), w.at("A3"));
+    assert_eq!(
+        (w.shown("A2"), w.shown("A3")),
+        ("Tuesday".into(), "Wednesday".into())
+    );
+}
+
+#[test]
 fn a_column_drags_wider_and_undoes_in_one_step() {
     let mut w = Window::blank();
     let before = w.rt.state.sheet().width(0);
