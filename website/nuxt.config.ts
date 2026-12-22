@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   telemetry: false,
   css: ['~/main.css'],
   features: { inlineStyles: true },
+  routeRules: { '/': { prerender: true } },
   vite: { plugins: [wgslVitePlugin({ minify: true })] },
   typescript: { tsConfig: { compilerOptions: { types: ['@webgpu/types', '@vgpu/wgsl/wgsl-types'] } } },
   app: {
