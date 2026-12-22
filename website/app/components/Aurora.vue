@@ -74,10 +74,10 @@ onBeforeUnmount(() => {
 .aurora::before, .aurora::after { content: ''; position: absolute; inset: -30% -20% 0; animation: drift 9s ease-in-out infinite alternate; }
 .aurora::before {
   background:
-    radial-gradient(45% 75% at 25% 20%, light-dark(#5de07a99, #1a9e4780), transparent),
-    radial-gradient(35% 55% at 60% 15%, light-dark(#c8f7b8b3, #3fbf5533), transparent);
+    radial-gradient(45% 75% at 25% 20%, light-dark(#8feda366, #1a9e474d), transparent),
+    radial-gradient(35% 55% at 60% 15%, light-dark(#dbfaccb3, #3fbf5520), transparent);
 }
-.aurora::after { background: radial-gradient(45% 80% at 78% 20%, light-dark(#2fbf8099, #0a7a5280), transparent); animation-duration: 12s; animation-direction: alternate-reverse; }
+.aurora::after { background: radial-gradient(45% 80% at 78% 20%, light-dark(#6bdba366, #0a7a524d), transparent); animation-duration: 12s; animation-direction: alternate-reverse; }
 @keyframes drift {
   from { transform: translate(-9%, -8%) scale(0.95); }
   to { transform: translate(9%, 8%) scale(1.15); }

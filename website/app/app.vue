@@ -29,8 +29,8 @@ useSeoMeta({
 
     <div class="shot">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="/screenshot-dark-1292.webp 1292w, /screenshot-dark.webp 2584w" sizes="(max-width: 760px) 836px, min(1240px, 109vw)">
-        <img src="/screenshot-light.webp" srcset="/screenshot-light-1292.webp 1292w, /screenshot-light.webp 2584w" sizes="(max-width: 760px) 836px, min(1240px, 109vw)" width="2584" height="1616" fetchpriority="high" alt="Tables showing a monthly budget, with a column of spending selected and its sum, average, and count in the corner">
+        <source media="(prefers-color-scheme: dark)" srcset="/screenshot-dark-1292.webp 1292w, /screenshot-dark.webp 2584w" sizes="(max-width: 760px) 836px, min(1292px, 109vw)">
+        <img src="/screenshot-light.webp" srcset="/screenshot-light-1292.webp 1292w, /screenshot-light.webp 2584w" sizes="(max-width: 760px) 836px, min(1292px, 109vw)" width="2584" height="1616" fetchpriority="high" alt="Tables showing a monthly budget, with a column of spending selected and its sum, average, and count in the corner">
       </picture>
     </div>
 

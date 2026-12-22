@@ -18,7 +18,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature wide">
       <div class="words">
         <h2>Formulas</h2>
-        <p>Over 100 of the functions you already know, from SUM and IF to XLOOKUP.</p>
+        <p>There are over 100 functions in here. You’ll probably only use SUM and AVG.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <div class="sheet formula">
@@ -36,7 +36,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature">
       <div class="words">
         <h2>Formatting</h2>
-        <p>Currency, percent, and date formats, text styles, and cell colors.</p>
+        <p>Make the good numbers green and the bad ones red.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <div class="swatches">
@@ -54,7 +54,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature">
       <div class="words">
         <h2>Sorting</h2>
-        <p>Select a few columns and sort them by any one.</p>
+        <p>Put the big numbers at the top.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <div class="sheet sorted">
@@ -79,7 +79,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature wide">
       <div class="words">
         <h2>Claude and ChatGPT</h2>
-        <p>Connect either one to create, read, and edit your tables. Changes show up as they happen.</p>
+        <p>If adding a column sounds like work, ask one of them to do it.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <p class="ask">Add a column for what’s left in each category</p>
@@ -96,7 +96,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature half">
       <div class="words">
         <h2>Sync</h2>
-        <p>Keep tables on your Mac, or in Dropbox, iCloud Drive, or any folder you choose.</p>
+        <p>Pick a folder in iCloud Drive or Dropbox. There’s no account to create.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <div class="menu places">
@@ -112,7 +112,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature half">
       <div class="words">
         <h2>CSV</h2>
-        <p>Import from other spreadsheets and export back to them.</p>
+        <p>For your friends who still use Excel.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <pre class="csv">Category,Budget,Actual

@@ -14,9 +14,9 @@ struct Params { time: f32, aspect: f32, dark: f32 }
   let band = 0.5 + 0.5 * perlin3d(vec3f(q, t * 0.8 + 3.0)) * 1.7;
   let glow = 0.5 + 0.5 * perlin3d(vec3f(q * 1.4 + 11.0, t + 9.0)) * 1.7;
 
-  let deep = mix(vec3f(0.12, 0.72, 0.45), vec3f(0.02, 0.36, 0.22), params.dark);
-  let green = mix(vec3f(0.36, 0.88, 0.46), vec3f(0.10, 0.62, 0.28), params.dark);
-  let pale = mix(vec3f(0.80, 0.98, 0.72), vec3f(0.42, 0.86, 0.42), params.dark);
+  let deep = mix(vec3f(0.42, 0.86, 0.64), vec3f(0.03, 0.36, 0.22), params.dark);
+  let green = mix(vec3f(0.56, 0.93, 0.64), vec3f(0.10, 0.56, 0.28), params.dark);
+  let pale = mix(vec3f(0.86, 0.98, 0.80), vec3f(0.34, 0.76, 0.40), params.dark);
   var color = mix(deep, green, smoothstep(0.2, 0.7, band));
   color = mix(color, pale, smoothstep(0.5, 0.95, glow) * mix(0.85, 0.5, params.dark));
 
@@ -24,7 +24,7 @@ struct Params { time: f32, aspect: f32, dark: f32 }
   let fall = 1.0 - smoothstep(0.0, 0.92, uv.y + bend.y * 0.3);
   let x = (uv.x - 0.5) * params.aspect;
   let words = 1.0 - 0.45 * exp(-(x * x * 5.0 + (uv.y - 0.6) * (uv.y - 0.6) * 8.0));
-  var alpha = fall * words * mix(0.35, 1.0, smoothstep(0.15, 0.8, band)) * mix(0.8, 0.6, params.dark);
+  var alpha = fall * words * mix(0.35, 1.0, smoothstep(0.15, 0.8, band)) * mix(0.5, 0.36, params.dark);
   alpha *= 1.0 - smoothstep(0.85, 1.0, uv.y);
 
   // A grain too fine to see keeps the fade from showing steps.
