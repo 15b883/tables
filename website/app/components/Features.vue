@@ -18,7 +18,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
     <article class="feature wide">
       <div class="words">
         <h2>Formulas</h2>
-        <p>There are over 100 functions in here. You’ll probably only use SUM and AVG.</p>
+        <p>There are over 100 functions in here. You’ll probably only use SUM and AVERAGE.</p>
       </div>
       <div class="picture" aria-hidden="true">
         <div class="sheet formula">

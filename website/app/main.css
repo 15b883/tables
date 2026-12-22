@@ -43,9 +43,9 @@ h1 { margin-top: 16px; font-size: clamp(38px, 5vw, 48px); font-weight: 700; line
 .github { color: var(--text); }
 .github:hover { background: light-dark(#0000000d, #ffffff14); }
 
-/* The screenshot carries its own shadow, so it reaches past the column for the window to line up.
-   At full width it is 1292px, exactly half its pixels, which keeps it sharp on Retina displays. */
-.shot { margin: 24px -4.7458% 0; }
+/* The screenshot carries its own shadow, so on narrow windows it reaches past the column for the window to line up.
+   At full width it is 969px, exactly half the pixels of its 1938px file, which keeps it sharp on Retina displays. */
+.shot { --width: min(969px, 109.4916%); width: var(--width); margin: 24px calc((100% - var(--width)) / 2) 0; }
 .shot img { display: block; width: 100%; height: auto; }
 
 footer { margin-top: 32px; text-align: center; color: var(--muted); font-size: 13px; }
@@ -54,7 +54,5 @@ footer a:hover { text-decoration: underline; }
 
 @media (max-width: 760px) {
   main { padding: 48px 20px 40px; }
-  /* Kept large enough to read, running off the right edge. */
-  .shot { width: 836px; margin: 0 0 0 -36px; }
   .lede br { display: none; }
 }
