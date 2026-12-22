@@ -203,6 +203,7 @@ fn escape_and_undo_give_back_what_was_there() {
     w.click_cell("A1");
     w.keys("two");
     w.press(Key::Escape, Mods::NONE);
+    assert!(w.rt.find("table-budget").is_some());
     assert_eq!(w.input("A1"), "one");
     w.keys("two\n");
     w.cmd('z');
@@ -496,7 +497,8 @@ fn recently_deleted_keeps_tables_to_recover_or_delete_for_good() {
     assert!(w.rt.state.swipe.is_open("trip") && listed(&w).len() == 2);
     w.click("Recover-trip");
     assert_eq!(listed(&w), ["books"]);
-    w.click("back-to-tables");
+    w.press(Key::Escape, Mods::NONE);
+    assert!(w.rt.find("table-budget").is_some());
     let ids: Vec<&str> = w.rt.state.docs.iter().map(|d| d.id.as_str()).collect();
     assert_eq!(ids, ["budget", "trip", "mortgage"]);
 

@@ -466,46 +466,24 @@ fn purge_asking(s: &mut App, id: &str, tx: &mut Tx) {
     s.purge(id, tx);
 }
 
-/// Above the deleted tables: the way back, and how long they're kept.
+/// Above the deleted tables: what they are, and how long they're kept.
 fn deleted_head(t: &Theme) -> El {
     col()
         .w_full()
-        .px(12.0)
+        .px(2.0 * LIST_PAD)
+        .pt(2.0)
         .pb(8.0)
         .gap(2.0)
         .child(
-            row()
-                .key("back-to-tables")
-                .role("button")
-                .label("Back to Tables")
-                .focusable(true)
-                .h(26.0)
-                .pl(2.0)
-                .pr(8.0)
-                .gap(2.0)
-                .items_center()
-                .radius(6.0)
-                .hover(t.hover)
-                .child(icon(&icons::BACK, 15.0).color(t.accent))
-                .child(text("Tables").font(font(13.0, 500.0)).color(t.accent))
-                .on_press(command("deleted")),
+            text("Recently Deleted")
+                .font(font(15.0, 600.0))
+                .color(t.text),
         )
         .child(
-            col()
-                .px(6.0)
-                .pt(4.0)
-                .gap(2.0)
-                .child(
-                    text("Recently Deleted")
-                        .font(font(15.0, 600.0))
-                        .color(t.text),
-                )
-                .child(
-                    text("Deleted for good after 30 days.")
-                        .font(font(12.0, 400.0))
-                        .color(t.muted)
-                        .wrap(),
-                ),
+            text("Deleted for good after 30 days.")
+                .font(font(12.0, 400.0))
+                .color(t.muted)
+                .wrap(),
         )
 }
 

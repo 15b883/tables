@@ -110,6 +110,7 @@ impl App {
             Key::PageUp => self.go((0, -page), shift, tx),
             Key::Home => self.go((-(crate::engine::refs::MAX_COLS as i32), 0), shift, tx),
             Key::Escape if self.popover.is_some() => self.popover = None,
+            Key::Escape if self.showing_deleted => self.showing_deleted = false,
             Key::Escape => self.clip = None,
             _ => return false,
         }
