@@ -269,7 +269,11 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         bottom = bottom.child(deleted);
     }
     #[cfg(unix)]
-    let footer = [agents_button(app, t).map(|b| b.mx(LIST_PAD)), Some(bottom)];
+    let footer = [
+        update_button(app, t).map(|b| b.mx(LIST_PAD)),
+        agents_button(app, t).map(|b| b.mx(LIST_PAD)),
+        Some(bottom),
+    ];
     #[cfg(not(unix))]
     let footer = [Some(bottom)];
     let footer = footer.into_iter().flatten();
@@ -313,6 +317,28 @@ fn footer_button(
         .hover(t.hover)
         .child(icon(glyph, 15.0).color(ink))
         .child(text(shown).font(font(12.0, 400.0)).color(ink))
+}
+
+/// Offers a newer version once there is one.
+#[cfg(unix)]
+fn update_button(app: &App, t: &Theme) -> Option<El> {
+    let version = app.updates.available.as_ref()?;
+    let shown = if app.updates.installing {
+        "Updating…".into()
+    } else {
+        format!("Update to {version}")
+    };
+    Some(
+        footer_button(
+            t,
+            "update",
+            &shown,
+            &icons::DOWNLOAD,
+            shown.clone(),
+            t.accent,
+        )
+        .on_press(|s: &mut App| s.updates.install()),
+    )
 }
 
 /// Offers to connect the apps with agents found on this Mac. Without one there is nothing to offer.

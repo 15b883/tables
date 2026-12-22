@@ -22,6 +22,8 @@ mod theme;
 mod ui;
 #[cfg(test)]
 mod ui_tests;
+#[cfg(unix)]
+mod update;
 
 use app::App;
 use rune::{AppSpec, Titlebar, Tx};
@@ -80,7 +82,7 @@ fn menus() -> Vec<MenuItem<App>> {
             }
         }};
     }
-    vec![
+    let items = vec![
         item!("File", "New Table", "new", "cmd+n"),
         item!("File", "Import CSV…", "import", "cmd+o"),
         item!("File", "Export CSV…", "export", "cmd+shift+e"),
@@ -109,7 +111,14 @@ fn menus() -> Vec<MenuItem<App>> {
         item!("Table", "Fill Down", "fill-down", "cmd+d"),
         item!("Table", "Fill Right", "fill-right", "cmd+r"),
         item!("View", "Show or Hide Sidebar", "sidebar", "cmd+\\"),
-    ]
+    ];
+    #[cfg(unix)]
+    if cfg!(target_os = "macos") {
+        // Without a menu named, it goes under About in the app's own.
+        let updates = MenuItem::new("Check for Updates…", |s: &mut App, _| s.updates.check());
+        return std::iter::once(updates).chain(items).collect();
+    }
+    items
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
@@ -124,6 +133,9 @@ pub fn start() {
             {
                 mcp::listen(handle.clone());
                 connect::start(handle.clone());
+                if cfg!(target_os = "macos") {
+                    update::start(handle.clone());
+                }
             }
         })
     };

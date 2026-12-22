@@ -95,6 +95,8 @@ pub struct App {
     pub link: crate::sync::Link,
     #[cfg(unix)]
     pub connect: crate::connect::Connect,
+    #[cfg(unix)]
+    pub updates: crate::update::Updates,
     /// When unsaved edits are due to be written, on the window's clock.
     save_at: Option<f64>,
     /// The ids of the tables those edits are in.
@@ -161,6 +163,8 @@ impl App {
             link: Default::default(),
             #[cfg(unix)]
             connect: Default::default(),
+            #[cfg(unix)]
+            updates: Default::default(),
             save_at: None,
             unsaved: Vec::new(),
         };
