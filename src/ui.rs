@@ -15,7 +15,7 @@ use crate::engine::{Calc, Cell, Format, HAlign, Pos, Tint, Value, date, value};
 use crate::grid;
 use crate::store::{self, Doc};
 use crate::swipe;
-use crate::theme::{PACE, Theme, font, icons, theme};
+use crate::theme::{PACE, Theme, font, icons, text_width, theme};
 
 pub const BAR_H: f32 = 52.0;
 const SIDEBAR_W: f32 = 248.0;
@@ -760,7 +760,13 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
             .px(6.0)
             .radius(6.0)
             .hover(t.hover)
-            .grow(1.0)
+            // Hugs the name, as Contacts does, so the empty toolbar beside it drags the window.
+            // An empty name hugs its placeholder, which the field doesn't measure itself.
+            .min_w(if app.title.text.is_empty() {
+                text_width("Untitled", true) * 15.0 / 13.0 + 12.0
+            } else {
+                0.0
+            })
             .max_w(320.0)
             .on_edit(|s: &mut App| &mut s.title)
             .on_submit(|s: &mut App, tx| {
