@@ -249,18 +249,22 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         bottom = bottom.child(el().grow(1.0));
     }
     if !app.deleted.is_empty() {
+        let on = app.showing_deleted;
         let count = app.deleted.len().to_string();
+        // Tinted like the toolbar's buttons that are on.
+        let ink = if on { t.accent } else { t.muted };
         let mut deleted = footer_button(
             t,
             "recently-deleted",
             "Recently Deleted",
             &icons::TRASH,
             count,
+            ink,
         )
         .help("Recently Deleted")
         .on_press(command("deleted"));
-        if app.showing_deleted {
-            deleted = deleted.checked(true).fill(t.accent.alpha(0.13));
+        if on {
+            deleted = deleted.checked(true).fill(selected_fill(t));
         }
         bottom = bottom.child(deleted);
     }
@@ -288,7 +292,14 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         .child(el().w(hair).h_full().fill(t.edge))
 }
 
-fn footer_button(t: &Theme, key: &str, label: &str, glyph: &'static Icon, shown: String) -> El {
+fn footer_button(
+    t: &Theme,
+    key: &str,
+    label: &str,
+    glyph: &'static Icon,
+    shown: String,
+    ink: Color,
+) -> El {
     row()
         .key(key.to_string())
         .role("button")
@@ -300,8 +311,8 @@ fn footer_button(t: &Theme, key: &str, label: &str, glyph: &'static Icon, shown:
         .items_center()
         .radius(6.0)
         .hover(t.hover)
-        .child(icon(glyph, 15.0).color(t.muted))
-        .child(text(shown).font(font(12.0, 400.0)).color(t.muted))
+        .child(icon(glyph, 15.0).color(ink))
+        .child(text(shown).font(font(12.0, 400.0)).color(ink))
 }
 
 /// Offers to connect the apps with agents found on this Mac. Without one there is nothing to offer.
@@ -318,7 +329,8 @@ fn agents_button(app: &App, t: &Theme) -> Option<El> {
         format!("{} connected", on.join(" and "))
     };
     (!agents.is_empty()).then(|| {
-        footer_button(t, "agents", &shown, &icons::SPARK, shown.clone()).on_press(command("agents"))
+        footer_button(t, "agents", &shown, &icons::SPARK, shown.clone(), t.muted)
+            .on_press(command("agents"))
     })
 }
 
@@ -331,7 +343,7 @@ fn storage(app: &App, t: &Theme) -> El {
     } else {
         &icons::LAPTOP
     };
-    let mut line = footer_button(t, "storage", "Where tables are kept", glyph, place);
+    let mut line = footer_button(t, "storage", "Where tables are kept", glyph, place, t.muted);
     if let Some(trouble) = &app.link.trouble {
         line = line.help(trouble.clone()).child(
             text(trouble.clone())
@@ -349,6 +361,11 @@ fn storage(app: &App, t: &Theme) -> El {
             }
         });
     })
+}
+
+/// The fill of the open table's row in the list.
+fn selected_fill(t: &Theme) -> Color {
+    t.accent.alpha(if t.dark { 0.28 } else { 0.18 })
 }
 
 fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
@@ -408,7 +425,7 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
                 ),
         );
     let e = if open {
-        e.fill(t.accent.alpha(if t.dark { 0.28 } else { 0.18 }))
+        e.fill(selected_fill(t))
     } else {
         e.hover(t.hover)
     };
@@ -426,9 +443,27 @@ fn deleted_menu() -> PopupMenu {
 fn deleted_pick(s: &mut App, id: &str, picked: Option<&str>, tx: &mut Tx) {
     match picked {
         Some("recover") => s.restore(id, tx),
-        Some("purge") => s.purge(id, tx),
+        Some("purge") => purge_asking(s, id, tx),
         _ => {}
     }
+}
+
+/// Deletes a deleted table for good once the person says so, as Notes asks. Where there is no
+/// native alert to ask with, as in tests and browsers, it deletes straight away.
+fn purge_asking(s: &mut App, id: &str, tx: &mut Tx) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let answer =
+            rune::MessageDialog::new("Are you sure you want to delete the table permanently?")
+                .detail("You cannot undo this action.")
+                .button(rune::MessageButton::default_action("Delete"))
+                .button(rune::MessageButton::cancel("Cancel"))
+                .try_show();
+        if answer.is_supported() && answer.clicked() != Some(0) {
+            return;
+        }
+    }
+    s.purge(id, tx);
 }
 
 /// Above the deleted tables: the way back, and how long they're kept.
@@ -577,7 +612,7 @@ fn swipeable(app: &App, d: &Doc, row_el: El) -> El {
                 uncovered - delete_w,
                 App::restore,
             ),
-            button("Delete", &icons::TRASH, 0xFF_3B30, delete_w, App::purge),
+            button("Delete", &icons::TRASH, 0xFF_3B30, delete_w, purge_asking),
         )
     } else {
         (
