@@ -119,7 +119,7 @@ pub fn tools() -> Vec<Json> {
             &["table", "range"],
             json!({
                 "table": table,
-                "range": {"type": "string", "description": "Such as A1:D1, or B:B for a column's cells in use."},
+                "range": {"type": "string", "description": "Such as A1:D1, or B:B for a column's cells in use. Separate several with commas, such as A2:D2,A4:D4,A6:D6, to format them all in one step."},
                 "bold": {"type": "boolean"},
                 "italic": {"type": "boolean"},
                 "align": {"enum": ["Left", "Center", "Right", null]},
@@ -512,28 +512,43 @@ fn write(app: &mut App, a: Write, tx: &mut Tx) -> Reply {
 
 fn format(app: &mut App, a: Restyle, tx: &mut Tx) -> Reply {
     let i = find(app, &a.table)?;
-    let r = app.docs[i].sheet.trim(rect(&a.range)?);
-    let in_use = used(&app.docs[i].sheet).is_some_and(|u| u.contains(r.max));
-    if !in_use && u64::from(r.cols()) * u64::from(r.rows()) > FORMAT_LIMIT {
-        return Err(format!("{r} is too many cells to format at once."));
+    let sheet = &app.docs[i].sheet;
+    let rects = a
+        .range
+        .split(',')
+        .map(|range| Ok(sheet.trim(rect(range.trim())?)))
+        .collect::<Result<Vec<_>, String>>()?;
+    let u = used(sheet);
+    let new: u64 = rects
+        .iter()
+        .filter(|r| !u.is_some_and(|u| u.contains(r.max)))
+        .map(|r| u64::from(r.cols()) * u64::from(r.rows()))
+        .sum();
+    if new > FORMAT_LIMIT {
+        return Err(format!(
+            "{} is too many cells to format at once.",
+            a.range.trim()
+        ));
     }
     if a.decimals.flatten().is_some_and(|d| d > 10) {
         return Err("decimals goes up to 10.".into());
     }
     let id = app.docs[i].id.clone();
     app.change_at(i, tx, |s| {
-        s.restyle(r, |st| {
-            st.bold = a.bold.unwrap_or(st.bold);
-            st.italic = a.italic.unwrap_or(st.italic);
-            st.align = a.align.unwrap_or(st.align);
-            st.color = a.color.unwrap_or(st.color);
-            st.fill = a.fill.unwrap_or(st.fill);
-            if let Some(format) = a.format {
-                st.format = format;
-                st.decimals = None;
-            }
-            st.decimals = a.decimals.unwrap_or(st.decimals);
-        })
+        for &r in &rects {
+            s.restyle(r, |st| {
+                st.bold = a.bold.unwrap_or(st.bold);
+                st.italic = a.italic.unwrap_or(st.italic);
+                st.align = a.align.unwrap_or(st.align);
+                st.color = a.color.unwrap_or(st.color);
+                st.fill = a.fill.unwrap_or(st.fill);
+                if let Some(format) = a.format {
+                    st.format = format;
+                    st.decimals = None;
+                }
+                st.decimals = a.decimals.unwrap_or(st.decimals);
+            })
+        }
     });
     report(app, &id, None)
 }

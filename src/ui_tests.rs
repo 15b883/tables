@@ -607,7 +607,7 @@ mod agent {
         assert_eq!(w.shown("C3"), "#DIV/0!");
         w.agent(
             "format_cells",
-            json!({"table": id, "range": "B2:C2", "fill": "Green", "bold": true}),
+            json!({"table": id, "range": "B2:C2, D4", "fill": "Green", "bold": true}),
         )
         .unwrap();
         w.agent(
@@ -618,10 +618,11 @@ mod agent {
         let style = |w: &Window, name| w.rt.state.sheet().style(pos(name));
         assert_eq!((style(&w, "B2").fill, style(&w, "B2").bold), (None, true));
         assert!(style(&w, "C2").fill.is_some());
+        assert!(style(&w, "D4").bold && !style(&w, "C3").bold);
 
         w.cmd('z');
         w.cmd('z');
-        assert!(!style(&w, "B2").bold);
+        assert!(!style(&w, "B2").bold && !style(&w, "D4").bold);
         w.cmd('z');
         assert_eq!(w.input("B2"), "");
         // A later save keeps the new name, which the title field must not put back.
@@ -683,6 +684,16 @@ mod agent {
                 "format_cells",
                 json!({"table": id, "range": "A2:ZZ100000", "bold": true}),
                 "too many",
+            ),
+            (
+                "format_cells",
+                json!({"table": id, "range": "A1:J1000, A2001:J3000, A4001:J5000", "bold": true}),
+                "too many",
+            ),
+            (
+                "format_cells",
+                json!({"table": id, "range": "A1, A3:", "bold": true}),
+                "\"A3:\" isn’t a range",
             ),
             (
                 "format_cells",
