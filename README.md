@@ -7,7 +7,7 @@ Tables is a minimal, native spreadsheet app for macOS. It's like Apple Notes for
 - Sorting, filling, and undo.
 - CSV import and export.
 - Tables kept on your Mac, or in Dropbox, iCloud Drive or any other folder you choose.
-- A built-in MCP server, so your agents can work in your tables with you.
+- A built-in MCP server, so you can modify tables from Claude or ChatGPT.
 
 Tables is written in Rust with [Rune](https://github.com/anomalyco/rune).
 
