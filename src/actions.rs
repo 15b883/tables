@@ -125,6 +125,12 @@ impl App {
                 self.sidebar = !self.sidebar;
                 return true;
             }
+            "deleted" => {
+                self.swipe.close();
+                self.sidebar = true;
+                self.showing_deleted = !self.showing_deleted && !self.deleted.is_empty();
+                return true;
+            }
             #[cfg(unix)]
             "agents" => {
                 // The panel opens from the sidebar.

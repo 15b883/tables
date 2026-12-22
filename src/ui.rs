@@ -13,7 +13,7 @@ use crate::edit::Place;
 use crate::engine::tailwind::HUES;
 use crate::engine::{Calc, Cell, Format, HAlign, Pos, Tint, Value, date, value};
 use crate::grid;
-use crate::store::Doc;
+use crate::store::{self, Doc};
 use crate::swipe;
 use crate::theme::{PACE, Theme, font, icons, theme};
 
@@ -204,10 +204,17 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
 
     let open = &app.doc().id;
     let today = today();
-    let rows: Vec<El> = app
-        .listed()
-        .map(|d| entry(app, t, d, d.id == *open, today))
-        .collect();
+    let rows: Vec<El> = if app.showing_deleted {
+        let now = now_ms();
+        (app.deleted.iter())
+            .filter(|g| app.listed().any(|d| d.id == g.doc.id))
+            .map(|g| deleted_entry(app, t, &g.doc, store::KEEP_MS - (now - g.at)))
+            .collect()
+    } else {
+        (app.listed())
+            .map(|d| entry(app, t, d, d.id == *open, today))
+            .collect()
+    };
     let mut list = col()
         .key("list")
         .w_full()
@@ -232,18 +239,36 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         list.children(rows)
     };
 
+    let mut bottom = row().mx(LIST_PAD).mb(8.0).gap(2.0).items_center();
     #[cfg(not(target_arch = "wasm32"))]
-    let footer = [
-        #[cfg(unix)]
-        agents_button(app, t),
-        #[cfg(not(unix))]
-        None,
-        Some(storage(app, t)),
-    ]
-    .into_iter()
-    .flatten();
+    {
+        bottom = bottom.child(storage(app, t).grow(1.0).min_w(0.0));
+    }
     #[cfg(target_arch = "wasm32")]
-    let footer: [El; 0] = [];
+    {
+        bottom = bottom.child(el().grow(1.0));
+    }
+    if !app.deleted.is_empty() {
+        let count = app.deleted.len().to_string();
+        let mut deleted = footer_button(
+            t,
+            "recently-deleted",
+            "Recently Deleted",
+            &icons::TRASH,
+            count,
+        )
+        .help("Recently Deleted")
+        .on_press(command("deleted"));
+        if app.showing_deleted {
+            deleted = deleted.checked(true).fill(t.accent.alpha(0.13));
+        }
+        bottom = bottom.child(deleted);
+    }
+    #[cfg(unix)]
+    let footer = [agents_button(app, t).map(|b| b.mx(LIST_PAD)), Some(bottom)];
+    #[cfg(not(unix))]
+    let footer = [Some(bottom)];
+    let footer = footer.into_iter().flatten();
     row()
         .key("sidebar")
         .w(SIDEBAR_W)
@@ -256,20 +281,19 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
                 .h_full()
                 .child(top)
                 .child(search)
+                .children(app.showing_deleted.then(|| deleted_head(t)))
                 .child(list.scroll_bar(kit))
                 .children(footer),
         )
         .child(el().w(hair).h_full().fill(t.edge))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn footer_button(t: &Theme, key: &str, label: &str, glyph: &'static Icon, shown: String) -> El {
     row()
         .key(key.to_string())
         .role("button")
         .label(label.to_string())
         .focusable(true)
-        .mx(LIST_PAD)
         .h(28.0)
         .px(8.0)
         .gap(7.0)
@@ -307,7 +331,7 @@ fn storage(app: &App, t: &Theme) -> El {
     } else {
         &icons::LAPTOP
     };
-    let mut line = footer_button(t, "storage", "Where tables are kept", glyph, place).mb(8.0);
+    let mut line = footer_button(t, "storage", "Where tables are kept", glyph, place);
     if let Some(trouble) = &app.link.trouble {
         line = line.help(trouble.clone()).child(
             text(trouble.clone())
@@ -391,18 +415,150 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
     swipeable(app, d, e)
 }
 
-/// A row in the list with the buttons a swipe to the left brings in from its right edge.
+/// What can be done to a deleted table, from its menu or its swipe.
+fn deleted_menu() -> PopupMenu {
+    PopupMenu::new()
+        .item(PopupItem::new("recover", "Recover"))
+        .separator()
+        .item(PopupItem::new("purge", "Delete Permanently").destructive(true))
+}
+
+fn deleted_pick(s: &mut App, id: &str, picked: Option<&str>, tx: &mut Tx) {
+    match picked {
+        Some("recover") => s.restore(id, tx),
+        Some("purge") => s.purge(id, tx),
+        _ => {}
+    }
+}
+
+/// Above the deleted tables: the way back, and how long they're kept.
+fn deleted_head(t: &Theme) -> El {
+    col()
+        .w_full()
+        .px(12.0)
+        .pb(8.0)
+        .gap(2.0)
+        .child(
+            row()
+                .key("back-to-tables")
+                .role("button")
+                .label("Back to Tables")
+                .focusable(true)
+                .h(26.0)
+                .pl(2.0)
+                .pr(8.0)
+                .gap(2.0)
+                .items_center()
+                .radius(6.0)
+                .hover(t.hover)
+                .child(icon(&icons::BACK, 15.0).color(t.accent))
+                .child(text("Tables").font(font(13.0, 500.0)).color(t.accent))
+                .on_press(command("deleted")),
+        )
+        .child(
+            col()
+                .px(6.0)
+                .pt(4.0)
+                .gap(2.0)
+                .child(
+                    text("Recently Deleted")
+                        .font(font(15.0, 600.0))
+                        .color(t.text),
+                )
+                .child(
+                    text("Deleted for good after 30 days.")
+                        .font(font(12.0, 400.0))
+                        .color(t.muted)
+                        .wrap(),
+                ),
+        )
+}
+
+/// A deleted table in the list, with how long it has left.
+fn deleted_entry(app: &App, t: &Theme, d: &Doc, left_ms: i64) -> El {
+    let title = if d.title.is_empty() {
+        "Untitled"
+    } else {
+        d.title.as_str()
+    };
+    let days = (left_ms.max(0) + 86_399_999) / 86_400_000;
+    let left = if days == 1 {
+        "1 day left".into()
+    } else {
+        format!("{days} days left")
+    };
+    let preview = preview(app, d, false);
+    let (id, menu_id, key) = (d.id.clone(), d.id.clone(), format!("table-{}", d.id));
+    let e = col()
+        .key(key.clone())
+        .role("button")
+        .label(format!("{title}, {left}, {preview}"))
+        .focusable(true)
+        .w_full()
+        .px(10.0)
+        .py(8.0)
+        .gap(2.0)
+        .radius(8.0)
+        .hover(t.hover)
+        .on_press(move |s: &mut App, tx: &mut Tx| {
+            if s.swipe.is_open(&id) {
+                s.swipe.close();
+                return;
+            }
+            let id = id.clone();
+            tx.popup_menu(
+                deleted_menu(),
+                key.clone(),
+                move |s: &mut App, picked, tx| {
+                    deleted_pick(s, &id, picked, tx);
+                },
+            );
+        })
+        .on_secondary_press(move |_: &mut App, at: PointerPress, tx: &mut Tx| {
+            let id = menu_id.clone();
+            tx.popup_menu(deleted_menu(), at, move |s: &mut App, picked, tx| {
+                deleted_pick(s, &id, picked, tx);
+            });
+        })
+        .child(text(title).font(font(13.0, 600.0)).color(t.text).truncate())
+        .child(
+            row()
+                .w_full()
+                .gap(6.0)
+                .child(text(left).font(font(12.0, 400.0)).color(t.text))
+                .child(
+                    text(preview)
+                        .font(font(12.0, 400.0))
+                        .color(t.muted)
+                        .truncate()
+                        .grow(1.0),
+                ),
+        );
+    swipeable(app, d, e)
+}
+
+/// A row in the list with the buttons a swipe to the left brings in from its right edge. In the
+/// list of tables a long swipe deletes, and Delete grows to fill the uncovered space on the way.
 fn swipeable(app: &App, d: &Doc, row_el: El) -> El {
+    let deleted = app.showing_deleted;
     let x = app.swipe.offset(&d.id);
     let shown = app.swipe.is_open(&d.id);
-    let button = |name: &str, glyph, face: u32, act: fn(&mut App, &str, &mut Tx)| {
+    let tray = swipe::BUTTON_W * swipe::BUTTONS as f32;
+    // How much Delete takes of what the swipe uncovers.
+    let uncovered = (-x).max(tray);
+    let delete_w = if app.swipe.is_armed(&d.id) {
+        uncovered
+    } else {
+        uncovered - swipe::BUTTON_W
+    };
+    let button = |name: &str, glyph, face: u32, w: f32, act: fn(&mut App, &str, &mut Tx)| {
         let id = d.id.clone();
         let face = el()
             .key(format!("{name}-{id}"))
             .role("button")
             .label(name.to_string())
             .help(name.to_string())
-            .w(swipe::CIRCLE)
+            .w((w - swipe::BUTTON_W + swipe::CIRCLE).max(0.0))
             .h(swipe::CIRCLE)
             .center()
             .radius(swipe::CIRCLE / 2.0)
@@ -410,28 +566,52 @@ fn swipeable(app: &App, d: &Doc, row_el: El) -> El {
             .press(Color::srgba(0x0000_0026))
             .child(icon(glyph, 16.0).color(Color::srgb(0xFF_FFFF)))
             .on_press(move |s: &mut App, tx: &mut Tx| act(s, &id, tx));
-        row().w(swipe::BUTTON_W).h_full().center().child(face)
+        row().w(w).h_full().center().clip_soft(0.0).child(face)
+    };
+    let (first, last) = if deleted {
+        (
+            button(
+                "Recover",
+                &icons::RECOVER,
+                0x00_7AFF,
+                uncovered - delete_w,
+                App::restore,
+            ),
+            button("Delete", &icons::TRASH, 0xFF_3B30, delete_w, App::purge),
+        )
+    } else {
+        (
+            button(
+                "Duplicate",
+                &icons::COPY,
+                0x8E_8E93,
+                uncovered - delete_w,
+                App::duplicate_doc,
+            ),
+            button(
+                "Delete",
+                &icons::TRASH,
+                0xFF_3B30,
+                delete_w,
+                App::delete_doc,
+            ),
+        )
     };
     let mut buttons = row()
         .absolute(ENTRY_W, 0.0)
-        .w(swipe::BUTTON_W * swipe::BUTTONS as f32)
+        .w(uncovered)
         .h_full()
         .offset(x, 0.0)
-        .child(button(
-            "Duplicate",
-            &icons::COPY,
-            0x8E_8E93,
-            App::duplicate_doc,
-        ))
-        .child(button("Delete", &icons::TRASH, 0xFF_3B30, App::delete_doc));
+        .child(first)
+        .child(last);
     if !shown {
         buttons = buttons.a11y_hidden();
     }
-    let (id, w) = (d.id.clone(), ENTRY_W);
+    let id = d.id.clone();
     el().key(format!("row-of-{}", d.id))
         .w_full()
         .clip_soft(0.0)
-        .on_wheel(move |s: &mut App, ev, tx| s.swipe.wheel(&id, w, ev, tx))
+        .on_wheel(move |s: &mut App, ev, tx| s.swipe_wheel(&id, !deleted, ev, tx))
         .child(row_el.offset(x, 0.0))
         .child(buttons)
 }

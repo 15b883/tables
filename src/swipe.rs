@@ -1,10 +1,12 @@
 //! Two-finger swipes on the list of tables, which uncover a row's buttons.
 //!
 //! `rune_kit::SwipeRow` hears only touchscreens, so this feeds trackpad scrolls to the same state
-//! machine. A swipe only uncovers: deleting can't be undone, so it always takes a press.
+//! machine. A short swipe uncovers the buttons, and a long one deletes the table, as in Notes. A
+//! deleted table waits in Recently Deleted, where a long swipe only uncovers, since deleting there
+//! is for good.
 
 use rune::{GesturePhase, Tx, WheelEvent};
-use rune_kit::{SwipeConfig, SwipeEvent, SwipeRowBounds, SwipeState};
+use rune_kit::{SwipeConfig, SwipeEffect, SwipeEvent, SwipeRowBounds, SwipeState};
 
 use crate::app::App;
 
@@ -24,13 +26,16 @@ pub struct Swipe {
     phased: bool,
     /// When a swipe with no such report counts as over, on the window's clock.
     due: Option<f64>,
+    /// The swipe under way may go far enough to delete.
+    full: bool,
+    /// The row a long swipe just deleted, for the app to remove.
+    deleted: Option<String>,
 }
 
 impl Default for Swipe {
     fn default() -> Self {
         let config = SwipeConfig::default()
             .action_width(BUTTON_W)
-            .trailing_full_swipe(false)
             .overswipe_limit(24.0);
         Self {
             state: SwipeState::with_config(config),
@@ -38,6 +43,8 @@ impl Default for Swipe {
             at: 0.0,
             phased: false,
             due: None,
+            full: false,
+            deleted: None,
         }
     }
 }
@@ -52,27 +59,40 @@ impl Swipe {
         self.state.is_open(&id.to_string())
     }
 
+    /// Whether letting go of the row now deletes it.
+    pub fn is_armed(&self, id: &str) -> bool {
+        self.state.armed_side(&id.to_string()).is_some()
+    }
+
     pub fn close(&mut self) {
         self.due = None;
         drop(self.state.close());
     }
 
     fn bounds(&self, width: f32) -> SwipeRowBounds {
-        SwipeRowBounds::new(width, 0, BUTTONS, self.state.config())
+        let mut bounds = SwipeRowBounds::new(width, 0, BUTTONS, self.state.config());
+        bounds.trailing_full_swipe &= self.full;
+        bounds
     }
 
     fn release(&mut self, id: String, width: f32, now: f64) {
         self.due = None;
-        drop(self.state.step(SwipeEvent::DragEnd {
+        let effects = self.state.step(SwipeEvent::DragEnd {
             id,
             logical_dx: self.dx,
             bounds: self.bounds(width),
             now,
-        }));
+        });
+        for effect in effects {
+            if let SwipeEffect::Committed { id, .. } = effect {
+                self.deleted = Some(id);
+            }
+        }
     }
 
-    /// A scroll over the row `id`. Returns whether it was a swipe rather than the list scrolling.
-    pub fn wheel(&mut self, id: &str, width: f32, ev: WheelEvent, tx: &mut Tx) -> bool {
+    /// A scroll over the row `id`, which a long swipe deletes when `full`. Returns whether it was
+    /// a swipe rather than the list scrolling.
+    pub fn wheel(&mut self, id: &str, width: f32, full: bool, ev: WheelEvent, tx: &mut Tx) -> bool {
         let sideways = ev.dx.abs() > ev.dy.abs();
         // The row settles when the fingers lift, so what the system adds afterwards moves nothing.
         if ev.momentum || !ev.precise {
@@ -101,6 +121,7 @@ impl Swipe {
                 return false;
             }
             self.dx = 0.0;
+            self.full = full;
             let (id, bounds) = (id.clone(), self.bounds(width));
             drop(self.state.step(SwipeEvent::DragStart { id, bounds, now }));
         }
@@ -140,7 +161,22 @@ impl Swipe {
 }
 
 impl App {
+    /// A scroll over a table's row in the list.
+    pub fn swipe_wheel(&mut self, id: &str, full: bool, ev: WheelEvent, tx: &mut Tx) -> bool {
+        let swiped = (self.swipe).wheel(id, crate::ui::ENTRY_W, full, ev, tx);
+        self.delete_swiped(tx);
+        swiped
+    }
+
     pub fn poll_swipe(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        self.swipe.poll(crate::ui::ENTRY_W, clock, tx)
+        let ended = self.swipe.poll(crate::ui::ENTRY_W, clock, tx);
+        self.delete_swiped(tx);
+        ended
+    }
+
+    fn delete_swiped(&mut self, tx: &mut Tx) {
+        if let Some(id) = self.swipe.deleted.take() {
+            self.delete_doc(&id, tx);
+        }
     }
 }

@@ -11,7 +11,7 @@ use crate::edit::Editing;
 use crate::engine::{Calc, Cell, Pos, Rect, Sheet, Tint, date};
 use crate::grid::{self, Band};
 use crate::samples;
-use crate::store::{self, Doc, Selection};
+use crate::store::{self, Deleted, Doc, Selection};
 use crate::swipe::Swipe;
 
 pub const APP_ID: &str = "app.tables";
@@ -74,6 +74,12 @@ pub struct App {
     /// A context menu on platforms without native ones.
     pub menu: Option<PopupMenuRequest>,
     pub swipe: Swipe,
+    /// Deleted tables, newest first.
+    pub deleted: Vec<Deleted>,
+    /// The list shows the deleted tables instead.
+    pub showing_deleted: bool,
+    /// Tables deleted since the last edit, which Undo brings back, last one first.
+    undeletes: Vec<String>,
     pub clip: Option<Clip>,
     pub hold: Option<Hold>,
     /// Return goes back to the column a run of Tabs began in.
@@ -113,8 +119,9 @@ impl App {
         Self::with(Prefs::open(APP_ID))
     }
 
-    pub fn with(prefs: Prefs) -> Self {
+    pub fn with(mut prefs: Prefs) -> Self {
         let saved = store::load(&prefs);
+        let deleted = store::load_deleted(&mut prefs, now_ms());
         let fresh = saved.is_none();
         let mut docs = saved.unwrap_or_else(|| samples::all(now_ms()));
         if docs.is_empty() {
@@ -140,6 +147,9 @@ impl App {
             over_color: None,
             menu: None,
             swipe: Swipe::default(),
+            deleted,
+            showing_deleted: false,
+            undeletes: Vec::new(),
             clip: None,
             hold: None,
             tab_from: None,
@@ -227,6 +237,7 @@ impl App {
 
     /// Marks a table edited now, which moves it to the top of the list.
     pub fn touched_at(&mut self, i: usize, tx: &mut Tx) {
+        self.undeletes.clear();
         let mut doc = self.docs.remove(i);
         doc.modified = now_ms();
         if !self.unsaved.contains(&doc.id) {
@@ -246,6 +257,11 @@ impl App {
     }
 
     pub fn undo(&mut self, tx: &mut Tx, redo: bool) {
+        if !redo && let Some(id) = self.undeletes.pop() {
+            self.showing_deleted = false;
+            self.restore(&id, tx);
+            return;
+        }
         let doc = self.doc_mut();
         let (from, to) = if redo {
             (&mut doc.redo, &mut doc.undo)
@@ -311,6 +327,7 @@ impl App {
         self.swipe.close();
         self.settle(tx);
         self.search.clear();
+        self.showing_deleted = false;
         self.add_doc(title, sheet);
         self.show(0);
         self.touched(tx);
@@ -344,15 +361,18 @@ impl App {
         self.settle(tx);
         if let Some(i) = self.docs.iter().position(|d| d.id == id) {
             self.remove_doc(i, tx);
+            self.undeletes.push(id.into());
             #[cfg(not(target_arch = "wasm32"))]
             self.tables_saved();
         }
     }
 
+    /// Moves the table at `i` to the deleted ones.
     pub fn remove_doc(&mut self, i: usize, tx: &mut Tx) {
         let was_open = i == self.open;
         let doc = self.docs.remove(i);
-        store::remove(&mut self.prefs, &doc.id);
+        self.deleted.insert(0, Deleted { doc, at: now_ms() });
+        store::save_deleted(&mut self.prefs, &self.deleted);
         if self.docs.is_empty() {
             self.docs.push(Doc::new(
                 now_ms().to_string(),
@@ -368,6 +388,44 @@ impl App {
             tx.scroll_to_instant(grid::SCROLLER, 0.0, 0.0);
         } else if i < self.open {
             self.open -= 1;
+        }
+    }
+
+    /// Puts a deleted table back in the list where its date places it, and opens it.
+    pub fn restore(&mut self, id: &str, tx: &mut Tx) {
+        let Some(k) = self.deleted.iter().position(|d| d.doc.id == id) else {
+            return;
+        };
+        self.swipe.close();
+        self.settle(tx);
+        self.undeletes.retain(|u| u != id);
+        let doc = self.deleted.remove(k).doc;
+        store::save_deleted(&mut self.prefs, &self.deleted);
+        if self.deleted.is_empty() {
+            self.showing_deleted = false;
+        }
+        let i = (self.docs.iter())
+            .position(|d| d.modified < doc.modified)
+            .unwrap_or(self.docs.len());
+        self.docs.insert(i, doc);
+        store::save_ids(&mut self.prefs, &self.docs);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.tables_saved();
+        self.show(i);
+        tx.scroll_to_instant(grid::SCROLLER, 0.0, 0.0);
+        tx.blur();
+        tx.instant();
+    }
+
+    /// Deletes a deleted table for good.
+    pub fn purge(&mut self, id: &str, _: &mut Tx) {
+        self.swipe.close();
+        self.undeletes.retain(|u| u != id);
+        self.deleted.retain(|d| d.doc.id != id);
+        store::remove(&mut self.prefs, id);
+        store::save_deleted(&mut self.prefs, &self.deleted);
+        if self.deleted.is_empty() {
+            self.showing_deleted = false;
         }
     }
 
@@ -389,6 +447,12 @@ impl App {
         let (title, modified) = (saved.title.clone(), saved.modified);
         let sheet = saved.sheet();
         let Some(i) = self.docs.iter().position(|d| d.id == id) else {
+            // An edit elsewhere outlives deleting it here.
+            if self.deleted.iter().any(|d| d.doc.id == id) {
+                self.deleted.retain(|d| d.doc.id != id);
+                self.undeletes.retain(|u| u != id);
+                store::save_deleted(&mut self.prefs, &self.deleted);
+            }
             let doc = Doc::new(id.into(), title, modified, sheet);
             store::save(&mut self.prefs, &doc);
             self.docs.push(doc);
@@ -437,7 +501,12 @@ impl App {
     /// The tables that match the search, in list order.
     pub fn listed(&self) -> impl Iterator<Item = &Doc> {
         let q = self.search.text.trim().to_lowercase();
-        self.docs.iter().filter(move |d| {
+        let docs: Box<dyn Iterator<Item = &Doc>> = if self.showing_deleted {
+            Box::new(self.deleted.iter().map(|d| &d.doc))
+        } else {
+            Box::new(self.docs.iter())
+        };
+        docs.filter(move |d| {
             q.is_empty()
                 || d.title.to_lowercase().contains(&q)
                 || d.sheet

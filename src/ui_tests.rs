@@ -449,20 +449,85 @@ fn a_saved_table_opens_as_it_was() {
 }
 
 #[test]
-fn a_swipe_uncovers_delete_and_only_a_press_deletes() {
+fn a_long_swipe_deletes_and_undo_puts_the_table_back() {
     for phases in [true, false] {
         let mut w = Window::open();
-        let title = |w: &Window, id: &str| w.rt.state.docs.iter().any(|d| d.id == id);
-        // However far it goes, the swipe itself deletes nothing.
-        w.trackpad("row-of-trip", &[(-60.0, 2.0); 6], phases);
-        assert!(w.rt.state.swipe.is_open("trip") && title(&w, "trip"));
-        // Another row's swipe closes the first.
-        w.trackpad("row-of-books", &[(-30.0, 0.0); 4], phases);
-        assert!(w.rt.state.swipe.is_open("books") && !w.rt.state.swipe.is_open("trip"));
-        w.click("Delete-books");
-        assert!(!title(&w, "books") && title(&w, "trip"));
+        let ids =
+            |w: &Window| -> Vec<String> { w.rt.state.docs.iter().map(|d| d.id.clone()).collect() };
+        let before = ids(&w);
+        // Past the buttons, but not far enough to delete.
+        w.trackpad("row-of-trip", &[(-30.0, 2.0); 4], phases);
+        assert!(w.rt.state.swipe.is_open("trip") && ids(&w) == before);
+        // Further, and the open table goes, with the next one opening in its place.
+        w.trackpad("row-of-budget", &[(-60.0, 0.0); 4], phases);
+        assert_eq!(ids(&w), ["trip", "mortgage", "books"]);
+        assert_eq!(w.rt.state.doc().id, "trip");
+        assert!(!w.rt.state.swipe.is_open("trip"));
+        w.cmd('z');
+        assert_eq!(ids(&w), before);
         assert_eq!(w.rt.state.doc().title, "Monthly Budget");
+        // A press on an uncovered Delete still deletes too.
+        w.trackpad("row-of-books", &[(-30.0, 0.0); 4], phases);
+        w.click("Delete-books");
+        assert_eq!(ids(&w), ["budget", "trip", "mortgage"]);
     }
+}
+
+#[test]
+fn recently_deleted_keeps_tables_to_recover_or_delete_for_good() {
+    let mut w = Window::open();
+    for id in ["trip", "books"] {
+        w.trackpad(&format!("row-of-{id}"), &[(-30.0, 0.0); 4], true);
+        w.click(&format!("Delete-{id}"));
+    }
+    // An edit after deleting is what Undo takes back first.
+    w.click_cell("A1");
+    w.keys("x\n");
+    w.cmd('z');
+    assert!(w.rt.state.docs.iter().all(|d| d.id != "trip"));
+
+    w.click("recently-deleted");
+    let listed =
+        |w: &Window| -> Vec<String> { w.rt.state.listed().map(|d| d.id.clone()).collect() };
+    assert_eq!(listed(&w), ["books", "trip"]);
+    assert!(w.rt.find("table-budget").is_none());
+    // Here a long swipe only uncovers, since deleting is for good.
+    w.trackpad("row-of-trip", &[(-60.0, 0.0); 4], true);
+    assert!(w.rt.state.swipe.is_open("trip") && listed(&w).len() == 2);
+    w.click("Recover-trip");
+    assert_eq!(listed(&w), ["books"]);
+    w.click("back-to-tables");
+    let ids: Vec<&str> = w.rt.state.docs.iter().map(|d| d.id.as_str()).collect();
+    assert_eq!(ids, ["budget", "trip", "mortgage"]);
+
+    w.click("recently-deleted");
+    w.trackpad("row-of-books", &[(-30.0, 0.0); 4], true);
+    w.click("Delete-books");
+    assert!(w.rt.state.deleted.is_empty() && !w.rt.state.showing_deleted);
+    assert!(w.rt.find("recently-deleted").is_none());
+    assert!(w.rt.state.prefs.get::<String>("table.books").is_none());
+}
+
+#[test]
+fn a_deleted_table_is_kept_for_thirty_days() {
+    let mut prefs = Prefs::memory();
+    let now = 100 * store::KEEP_MS;
+    let day = 86_400_000;
+    let mut deleted = Vec::new();
+    for (id, days) in [("old", 30), ("recent", 29)] {
+        let doc = Doc::new(id.into(), id.into(), 0, Default::default());
+        store::save(&mut prefs, &doc);
+        deleted.push(store::Deleted {
+            doc,
+            at: now - days * day,
+        });
+    }
+    store::save_deleted(&mut prefs, &deleted);
+    let kept = store::load_deleted(&mut prefs, now);
+    let kept: Vec<&str> = kept.iter().map(|d| d.doc.id.as_str()).collect();
+    assert_eq!(kept, ["recent"]);
+    assert!(prefs.get::<String>("table.old").is_none());
+    assert_eq!(store::load_deleted(&mut prefs, now).len(), 1);
 }
 
 #[test]
@@ -472,14 +537,14 @@ fn a_small_swipe_a_scroll_or_a_press_leaves_the_list_closed() {
     assert!(!w.rt.state.swipe.is_open("trip"));
     w.trackpad("row-of-trip", &[(-20.0, -40.0); 5], true);
     assert!(!w.rt.state.swipe.is_open("trip"));
-    w.trackpad("row-of-trip", &[(-40.0, 0.0); 4], true);
+    w.trackpad("row-of-trip", &[(-30.0, 0.0); 4], true);
     // Pressing the uncovered row covers it again without opening the table.
     w.click("table-trip");
     assert!(!w.rt.state.swipe.is_open("trip"));
     assert_eq!(w.rt.state.doc().title, "Monthly Budget");
     // Swiping back closes it too.
-    w.trackpad("row-of-trip", &[(-40.0, 0.0); 4], true);
-    w.trackpad("row-of-trip", &[(40.0, 0.0); 4], true);
+    w.trackpad("row-of-trip", &[(-30.0, 0.0); 4], true);
+    w.trackpad("row-of-trip", &[(30.0, 0.0); 4], true);
     assert!(!w.rt.state.swipe.is_open("trip"));
 }
 
