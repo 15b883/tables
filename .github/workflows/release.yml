@@ -1,11 +1,13 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds, signs and notarizes the app, then publishes it.
+# Pushing a tag such as v0.1.0 builds, signs and notarizes the app, then publishes it once the
+# tests have passed on main for the same commit.
 on:
   push:
     tags: ["v*"]
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -20,8 +22,10 @@ jobs:
       - name: Check the tag matches the app's version
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
 
-      - name: Test
-        run: cargo test --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release
+          save-if: false
 
       - name: Install the certificate
         env:
@@ -70,6 +74,22 @@ jobs:
           xcrun stapler staple dist/Tables.app
           spctl --assess --type execute --verbose=2 dist/Tables.app
           ditto -c -k --keepParent dist/Tables.app dist/Tables.zip
+
+      - name: Wait for the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          result=waiting
+          while [ "$result" = waiting ]; do
+            result=$(gh run list --workflow tests.yml --branch main --commit "$GITHUB_SHA" --limit 1 --json status,conclusion \
+              --jq 'if length == 0 then "missing" elif .[0].status == "completed" then .[0].conclusion else "waiting" end')
+            if [ "$result" = waiting ]; then sleep 10; fi
+          done
+          if [ "$result" != success ]; then
+            echo "::error::Tests on main for this commit: $result. Push the commit to main and let them pass, then rerun this job."
+            exit 1
+          fi
 
       - name: Publish
         env:
