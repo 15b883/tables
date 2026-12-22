@@ -22,16 +22,6 @@ Tables is written in Rust with [Rune](https://github.com/anomalyco/rune).
 
 [Download Tables](https://github.com/taylorotwell/tables/releases/latest/download/Tables.zip), unzip it, and move it to your Applications folder. It requires a Mac with Apple silicon.
 
-To build it yourself, you need Xcode's command line tools and [Rust](https://rustup.rs):
-
-```bash
-git clone https://github.com/taylorotwell/tables
-cd tables
-
-scripts/mac-app.sh
-mv dist/Tables.app /Applications
-```
-
 ## Connecting Your Agents
 
 Tables speaks [MCP](https://modelcontextprotocol.io), so an agent can read, create and edit your tables while you watch. Command-Z takes back an agent's edits one step at a time, and agents can't delete a table.
