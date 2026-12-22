@@ -1,24 +1,22 @@
-# Tables
+## Tables
 
-<p align="center">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
-<img src="assets/screenshot-light.png" width="1000" alt="Tables showing a monthly budget">
-</picture>
-</p>
-
-## About Tables
-
-Tables is a small, quick spreadsheet for the Mac. It is to Excel what Apple Notes is to Word.
+Tables is a minimal, native spreadsheet app for macOS. It's like Apple Notes for Excel.
 
 - Over 100 of the functions you already know, from `SUM` and `IF` to `XLOOKUP`.
-- Currency, percent and date formats, text styles and cell colors.
+- Currency, percent and date formats, text styles, and cell colors.
 - Sorting, filling, and undo.
 - CSV import and export.
 - Tables kept on your Mac, or in Dropbox, iCloud Drive or any other folder you choose.
 - A built-in MCP server, so your agents can work in your tables with you.
 
 Tables is written in Rust with [Rune](https://github.com/anomalyco/rune).
+
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
+<img src="assets/screenshot-light.png" width="750" alt="Tables showing a monthly budget">
+</picture>
+</p>
 
 ## Installing Tables
 
