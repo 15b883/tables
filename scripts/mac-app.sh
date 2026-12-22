@@ -1,8 +1,10 @@
 #!/bin/bash
-# Builds dist/Tables.app on a Mac, signed for this machine only.
+# Builds dist/Tables.app on a Mac. It is signed for this machine only, unless SIGN_IDENTITY names a
+# Developer ID certificate to sign it for everyone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build --release
+cargo build --release --locked
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
 app=dist/Tables.app
 rm -rf "$app"
@@ -28,13 +30,18 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Tables</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSFileProviderDomainUsageDescription</key><string>Tables keeps your tables in the folder you choose there.</string>
 </dict>
 </plist>
 PLIST
-codesign --force --sign - "$app"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # Apple notarizes only apps with the hardened runtime and a timestamp.
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$app"
+else
+  codesign --force --sign - "$app"
+fi
 du -sh "$app"
