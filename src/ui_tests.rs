@@ -436,6 +436,20 @@ fn renaming_updates_the_list_and_search_finds_it_by_its_cells() {
 }
 
 #[test]
+fn clicking_the_name_selects_it_and_a_second_click_places_the_caret() {
+    let mut w = Window::open();
+    assert_eq!(w.rt.state.doc().title, "Monthly Budget");
+    w.click("title");
+    w.keys("Trip");
+    assert_eq!(w.rt.state.title.text, "Trip");
+    // Inside the name already being edited, a click puts the caret among its letters.
+    w.click("title");
+    w.keys("s\n");
+    let title = &w.rt.state.doc().title;
+    assert_eq!((title.len(), title.replacen('s', "", 1).as_str()), (5, "Trip"));
+}
+
+#[test]
 fn the_list_previews_what_formulas_in_the_first_column_show() {
     let mut w = Window::blank();
     w.keys("=C1\t\tBench press\n");

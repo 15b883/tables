@@ -774,6 +774,16 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
             .radius(6.0)
             .hover(t.hover)
             .w_full()
+            // The click that starts a rename selects the whole name, as in Finder and Pages, so
+            // typing replaces it; once editing, clicks place the caret.
+            .select_all_on_focus(true)
+            .on_input_press(|s: &mut App, _, tx| {
+                if s.title.focused {
+                    return false;
+                }
+                tx.focus("title", false);
+                true
+            })
             .on_edit(|s: &mut App| &mut s.title)
             .on_submit(|s: &mut App, tx| {
                 s.rename(tx);
