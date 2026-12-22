@@ -23,6 +23,9 @@ const UNDO_LIMIT: usize = 200;
 pub enum Popover {
     TextColor,
     Fill,
+    /// The apps whose agents can work in the tables.
+    #[cfg(unix)]
+    Agents,
 }
 
 /// Cells on the clipboard, kept so a paste inside the app carries formulas and styles.
@@ -80,6 +83,8 @@ pub struct App {
     pub prefs: Prefs,
     #[cfg(not(target_arch = "wasm32"))]
     pub link: crate::sync::Link,
+    #[cfg(unix)]
+    pub connect: crate::connect::Connect,
     /// When unsaved edits are due to be written, on the window's clock.
     save_at: Option<f64>,
     /// The ids of the tables those edits are in.
@@ -138,6 +143,8 @@ impl App {
             prefs,
             #[cfg(not(target_arch = "wasm32"))]
             link: Default::default(),
+            #[cfg(unix)]
+            connect: Default::default(),
             save_at: None,
             unsaved: Vec::new(),
         };

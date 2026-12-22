@@ -64,7 +64,19 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         root = root.children(assist(app, &t));
     }
     if let Some(p) = app.popover {
-        root = root.children(palette(app, &t, p));
+        root = root.child(
+            el().key("popover-scrim")
+                .absolute(0.0, 0.0)
+                .w_full()
+                .h_full()
+                .hover_passes_below()
+                .on_press(|s: &mut App| s.popover = None),
+        );
+        root = root.child(match p {
+            #[cfg(unix)]
+            Popover::Agents => agents(app, &t, hair),
+            Popover::TextColor | Popover::Fill => palette(app, &t, p),
+        });
     }
     if let Some(req) = &app.menu {
         let mut layer = Vec::new();
@@ -217,7 +229,15 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
     };
 
     #[cfg(not(target_arch = "wasm32"))]
-    let footer = [storage(app, t)];
+    let footer = [
+        #[cfg(unix)]
+        agents_button(app, t),
+        #[cfg(not(unix))]
+        None,
+        Some(storage(app, t)),
+    ]
+    .into_iter()
+    .flatten();
     #[cfg(target_arch = "wasm32")]
     let footer: [El; 0] = [];
     row()
@@ -238,6 +258,42 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         .child(el().w(hair).h_full().fill(t.edge))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn footer_button(t: &Theme, key: &str, label: &str, glyph: &'static Icon, shown: String) -> El {
+    row()
+        .key(key.to_string())
+        .role("button")
+        .label(label.to_string())
+        .focusable(true)
+        .mx(LIST_PAD)
+        .h(28.0)
+        .px(8.0)
+        .gap(7.0)
+        .items_center()
+        .radius(6.0)
+        .hover(t.hover)
+        .child(icon(glyph, 15.0).color(t.muted))
+        .child(text(shown).font(font(12.0, 400.0)).color(t.muted))
+}
+
+/// Offers to connect the apps with agents found on this Mac. Without one there is nothing to offer.
+#[cfg(unix)]
+fn agents_button(app: &App, t: &Theme) -> Option<El> {
+    let agents = &app.connect.agents;
+    let on: Vec<&str> = (agents.iter().filter(|a| a.is_connected()))
+        .map(|a| a.kind.name())
+        .collect();
+    let shown = if on.is_empty() {
+        let found: Vec<&str> = agents.iter().map(|a| a.kind.name()).collect();
+        format!("Connect {}", found.join(" or "))
+    } else {
+        format!("{} connected", on.join(" and "))
+    };
+    (!agents.is_empty()).then(|| {
+        footer_button(t, "agents", &shown, &icons::SPARK, shown.clone()).on_press(command("agents"))
+    })
+}
+
 /// Where the tables are kept, and the way to change it.
 #[cfg(not(target_arch = "wasm32"))]
 fn storage(app: &App, t: &Theme) -> El {
@@ -247,22 +303,7 @@ fn storage(app: &App, t: &Theme) -> El {
     } else {
         &icons::LAPTOP
     };
-    let mut line = row()
-        .key("storage")
-        .role("button")
-        .label("Where tables are kept")
-        .focusable(true)
-        .mx(LIST_PAD)
-        .mb(8.0)
-        .mt(4.0)
-        .h(28.0)
-        .px(8.0)
-        .gap(7.0)
-        .items_center()
-        .radius(6.0)
-        .hover(t.hover)
-        .child(icon(glyph, 15.0).color(t.muted))
-        .child(text(place).font(font(12.0, 400.0)).color(t.muted));
+    let mut line = footer_button(t, "storage", "Where tables are kept", glyph, place).mb(8.0);
     if let Some(trouble) = &app.link.trouble {
         line = line.help(trouble.clone()).child(
             text(trouble.clone())
@@ -819,21 +860,99 @@ fn assist(app: &App, t: &Theme) -> Option<El> {
     )
 }
 
-fn palette(app: &App, t: &Theme, p: Popover) -> [El; 2] {
+/// The apps that can be given Tables' tools, each with a button to do it.
+#[cfg(unix)]
+fn agents(app: &App, t: &Theme, hair: f32) -> El {
+    let line = |s: String, color: Color| text(s).font(font(12.0, 400.0)).color(color).wrap();
+    let mut list = col()
+        .w(320.0)
+        .padding(14.0)
+        .gap(12.0)
+        .child(
+            col()
+                .gap(3.0)
+                .child(
+                    text("Work on tables with AI")
+                        .font(font(13.0, 600.0))
+                        .color(t.text),
+                )
+                .child(line(
+                    "Connected apps can create, read, and edit your tables.".into(),
+                    t.muted,
+                )),
+        )
+        .child(el().w_full().h(hair).fill(t.edge));
+    if app.connect.agents.is_empty() {
+        list = list.child(line(
+            "Install the Claude or ChatGPT desktop app to connect it here.".into(),
+            t.muted,
+        ));
+    }
+    for agent in &app.connect.agents {
+        let (kind, name) = (agent.kind, agent.kind.name());
+        let on = agent.is_connected();
+        let (status, ink) = match &agent.state {
+            Err(why) => (why.clone(), t.danger),
+            Ok(_) if agent.changed => (format!("Restart {name} to finish"), t.text),
+            Ok(true) => ("Connected".into(), t.accent),
+            Ok(false) => (kind.about().into(), t.muted),
+        };
+        let face = el().size(32.0, 32.0);
+        let face = match &agent.icon {
+            Some(image) => face.pixels(image.pixels()),
+            None => face,
+        };
+        let verb = if on { "Disconnect" } else { "Connect" };
+        let act = el()
+            .key(format!("connect-{name}"))
+            .role("button")
+            .label(format!("{verb} {name}"))
+            .focusable(true)
+            .h(26.0)
+            .px(11.0)
+            .center()
+            .radius(13.0)
+            .fill(if on { t.field } else { t.accent })
+            .press_scale(0.96)
+            .child(
+                text(verb)
+                    .font(font(12.0, 500.0))
+                    .color(if on { t.text } else { t.on_accent }),
+            )
+            .on_press(move |s: &mut App| s.connect.set(kind, !on));
+        list = list.child(
+            row()
+                .w_full()
+                .gap(10.0)
+                .items_center()
+                .child(face)
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(1.0)
+                        .child(text(name).font(font(13.0, 500.0)).color(t.text))
+                        .child(line(status, ink)),
+                )
+                .child(act),
+        );
+    }
+    panel(t)
+        .key("agents-panel")
+        .role("dialog")
+        .label("Connect Claude or ChatGPT")
+        .anchored("agents", Side::Top, Align::Start, 6.0)
+        .on_escape(|s: &mut App, _| s.popover = None)
+        .child(list)
+}
+
+fn palette(app: &App, t: &Theme, p: Popover) -> El {
     let fill = p == Popover::Fill;
     let now = if fill {
         app.style().fill
     } else {
         app.style().color
     };
-    let close = |s: &mut App| s.popover = None;
-    let scrim = el()
-        .key("palette-scrim")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .hover_passes_below()
-        .on_press(close);
     let dot = |tint: Option<Tint>| {
         let (name, face, ink) = match tint {
             None => (if fill { "No Fill" } else { "Default" }, t.bg, t.text),
@@ -869,7 +988,7 @@ fn palette(app: &App, t: &Theme, p: Popover) -> [El; 2] {
     let rows = all
         .chunks(5)
         .map(|r| row().gap(8.0).children(r.iter().map(|c| dot(*c))));
-    let panel = panel(t)
+    panel(t)
         .key("palette")
         .label(if fill { "Fill Color" } else { "Text Color" })
         .anchored(
@@ -879,6 +998,5 @@ fn palette(app: &App, t: &Theme, p: Popover) -> [El; 2] {
             8.0,
         )
         .on_escape(|s: &mut App, _| s.popover = None)
-        .child(col().padding(12.0).gap(8.0).children(rows));
-    [scrim, panel]
+        .child(col().padding(12.0).gap(8.0).children(rows))
 }

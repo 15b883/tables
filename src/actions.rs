@@ -2,7 +2,7 @@
 
 use rune::{Key, KeyEvent, PopupItem, PopupMenu, Tx};
 
-use crate::app::{App, Clip};
+use crate::app::{App, Clip, Popover};
 use crate::edit::Place;
 use crate::engine::{
     Cell, Format, HAlign, Pos, Rect, Splice, Style, Tint, Value, col_name, delimited,
@@ -123,6 +123,14 @@ impl App {
         match id {
             "sidebar" => {
                 self.sidebar = !self.sidebar;
+                return true;
+            }
+            #[cfg(unix)]
+            "agents" => {
+                // The panel opens from the sidebar.
+                self.sidebar = true;
+                self.connect.look();
+                self.popover = Some(Popover::Agents);
                 return true;
             }
             "sum" | "average" | "count" | "min" | "max" if self.editing.is_none() => {

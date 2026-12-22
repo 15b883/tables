@@ -6,6 +6,8 @@ mod actions;
 #[cfg(unix)]
 mod agent;
 mod app;
+#[cfg(unix)]
+mod connect;
 mod edit;
 mod engine;
 mod grid;
@@ -84,6 +86,7 @@ fn menus() -> Vec<MenuItem<App>> {
         item!("File", "Export CSV…", "export", "cmd+shift+e"),
         MenuItem::separator().menu("File"),
         item!("File", "Keep Tables in Folder…", "folder"),
+        item!("File", "Connect Claude or ChatGPT…", "agents"),
         item!("Format", "Bold", "bold", "cmd+b"),
         item!("Format", "Italic", "italic", "cmd+i"),
         MenuItem::separator().menu("Format"),
@@ -118,7 +121,10 @@ pub fn start() {
         app.on_ready(move |_| {
             sync::start(handle.clone());
             #[cfg(unix)]
-            mcp::listen(handle.clone());
+            {
+                mcp::listen(handle.clone());
+                connect::start(handle.clone());
+            }
         })
     };
     #[cfg(unix)]

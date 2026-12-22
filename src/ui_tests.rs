@@ -619,3 +619,57 @@ mod agent {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_press_connects_an_installed_app_and_another_disconnects_it() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let home = std::env::temp_dir().join(format!("tables-connect-{}", std::process::id()));
+    std::fs::remove_dir_all(&home).ok();
+    let plist = |app: &str, id: &str| {
+        let dir = home.join("Applications").join(app).join("Contents");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Info.plist"), format!("<string>{id}</string>")).unwrap();
+    };
+    plist("Claude.app", "com.anthropic.claudefordesktop");
+    plist("ChatGPT.app", "com.openai.chat");
+
+    // A linked settings file that only its owner can read.
+    let (settings, kept) = (
+        home.join("Library/Application Support/Claude/claude_desktop_config.json"),
+        home.join("dotfiles.json"),
+    );
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&kept, "{}").unwrap();
+    std::fs::set_permissions(&kept, PermissionsExt::from_mode(0o600)).unwrap();
+    symlink(&kept, &settings).unwrap();
+
+    let mut w = Window::open();
+    let apps = vec![home.join("Applications")];
+    let connect = crate::connect::Connect::new(home.clone(), apps, "/Apps/Tables".into());
+    w.rt.update(|app, _| app.connect = connect);
+    w.rt.update(|app, tx| {
+        app.command("agents", tx);
+    });
+    w.frames(3);
+    assert!(
+        w.rt.find("connect-ChatGPT").is_none(),
+        "the older app has no servers"
+    );
+
+    w.click("connect-Claude");
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&kept).unwrap()).unwrap();
+    assert_eq!(
+        saved["mcpServers"]["tables"],
+        serde_json::json!({"command": "/Apps/Tables", "args": ["mcp"]})
+    );
+    assert!(settings.is_symlink());
+    let mode = std::fs::metadata(&kept).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+
+    w.frames(40);
+    w.click("connect-Claude");
+    assert!(!std::fs::read_to_string(&kept).unwrap().contains("Tables"));
+    std::fs::remove_dir_all(&home).ok();
+}
