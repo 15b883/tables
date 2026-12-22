@@ -576,73 +576,77 @@ fn deleted_entry(app: &App, t: &Theme, d: &Doc, left_ms: i64) -> El {
     swipeable(app, d, e)
 }
 
-/// A row in the list with the buttons a swipe to the left brings in from its right edge. In the
-/// list of tables a long swipe deletes, and Delete grows to fill the uncovered space on the way.
+/// A row in the list with buttons waiting at its right edge, which a swipe to the left uncovers
+/// in place, as in Notes. Past them Delete stretches, and in the list of tables a long swipe
+/// deletes: the other button dims and the trash slides to Delete's left end to say so.
 fn swipeable(app: &App, d: &Doc, row_el: El) -> El {
     let deleted = app.showing_deleted;
     let x = app.swipe.offset(&d.id);
     let shown = app.swipe.is_open(&d.id);
-    let tray = swipe::BUTTON_W * swipe::BUTTONS as f32;
-    // How much Delete takes of what the swipe uncovers.
-    let uncovered = (-x).max(tray);
-    let delete_w = if app.swipe.is_armed(&d.id) {
-        uncovered
-    } else {
-        uncovered - swipe::BUTTON_W
-    };
-    let button = |name: &str, glyph, face: u32, w: f32, act: fn(&mut App, &str, &mut Tx)| {
+    let armed = app.swipe.is_armed(&d.id);
+    let uncovered = (-x).max(0.0);
+    let delete_w = (uncovered - swipe::BUTTON_W).max(swipe::BUTTON_W);
+    // Delete sits against the right edge, and the other button left of it.
+    let button = |name: &str, glyph, face: u32, act: fn(&mut App, &str, &mut Tx)| {
         let id = d.id.clone();
-        let face = el()
+        let (w, from) = match name {
+            "Delete" => (delete_w, 0.0),
+            _ => (swipe::BUTTON_W, swipe::BUTTON_W),
+        };
+        // A circle grows and fades in as the row slides off its place.
+        let grown = ((uncovered - from - 8.0) / (swipe::BUTTON_W - 16.0)).clamp(0.0, 1.0);
+        let pill = w - swipe::BUTTON_W + swipe::CIRCLE;
+        let mut face = row()
             .key(format!("{name}-{id}"))
             .role("button")
             .label(name.to_string())
             .help(name.to_string())
-            .w((w - swipe::BUTTON_W + swipe::CIRCLE).max(0.0))
+            .w(pill)
             .h(swipe::CIRCLE)
-            .center()
+            .items_center()
             .radius(swipe::CIRCLE / 2.0)
             .fill(Color::srgb(face))
             .press(Color::srgba(0x0000_0026))
+            .scale(grown)
+            .opacity(grown)
             .child(icon(glyph, 16.0).color(Color::srgb(0xFF_FFFF)))
             .on_press(move |s: &mut App, tx: &mut Tx| act(s, &id, tx));
-        row().w(w).h_full().center().clip_soft(0.0).child(face)
+        // The glyph sits where it would in a circle at the pill's left end once armed.
+        face = face.pl(if armed && from == 0.0 {
+            (swipe::CIRCLE - 16.0) / 2.0
+        } else {
+            (pill - 16.0) / 2.0
+        });
+        if armed && from > 0.0 {
+            face = face.opacity(grown * 0.5);
+        }
+        row().w(w).h_full().center().child(face)
     };
     let (first, last) = if deleted {
         (
-            button(
-                "Recover",
-                &icons::RECOVER,
-                0x00_7AFF,
-                uncovered - delete_w,
-                App::restore,
-            ),
-            button("Delete", &icons::TRASH, 0xFF_3B30, delete_w, purge_asking),
+            button("Recover", &icons::RECOVER, 0x00_7AFF, App::restore),
+            button("Delete", &icons::TRASH, 0xFF_3B30, purge_asking),
         )
     } else {
         (
-            button(
-                "Duplicate",
-                &icons::COPY,
-                0x8E_8E93,
-                uncovered - delete_w,
-                App::duplicate_doc,
-            ),
-            button(
-                "Delete",
-                &icons::TRASH,
-                0xFF_3B30,
-                delete_w,
-                App::delete_doc,
-            ),
+            button("Duplicate", &icons::COPY, 0x8E_8E93, App::duplicate_doc),
+            button("Delete", &icons::TRASH, 0xFF_3B30, App::delete_doc),
         )
     };
-    let mut buttons = row()
-        .absolute(ENTRY_W, 0.0)
-        .w(uncovered)
+    // The buttons keep their places against the right edge, cut to what the row has uncovered.
+    let tray_w = swipe::BUTTON_W + delete_w;
+    let tray = row()
+        .absolute(uncovered - tray_w, 0.0)
+        .w(tray_w)
         .h_full()
-        .offset(x, 0.0)
         .child(first)
         .child(last);
+    let mut buttons = el()
+        .absolute(ENTRY_W - uncovered, 0.0)
+        .w(uncovered)
+        .h_full()
+        .clip_soft(0.0)
+        .child(tray);
     if !shown {
         buttons = buttons.a11y_hidden();
     }

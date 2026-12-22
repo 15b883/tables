@@ -5,10 +5,11 @@
 //! deleted table waits in Recently Deleted, where a long swipe only uncovers, since deleting there
 //! is for good.
 
-use rune::{GesturePhase, Tx, WheelEvent};
+use rune::{GesturePhase, Haptic, ImpactStrength, Spring, Tx, WheelEvent};
 use rune_kit::{SwipeConfig, SwipeEffect, SwipeEvent, SwipeRowBounds, SwipeState};
 
 use crate::app::App;
+use crate::theme::PACE;
 
 pub const BUTTON_W: f32 = 48.0;
 /// The round button centered in each of those widths, as in Notes.
@@ -16,6 +17,12 @@ pub const CIRCLE: f32 = 34.0;
 pub const BUTTONS: usize = 2;
 /// Seconds without movement that end a swipe where the platform doesn't say when fingers lift.
 const IDLE: f64 = 0.12;
+/// How much of the row a swipe crosses before letting go deletes, about where Notes does.
+const ARM: f32 = 0.75;
+/// The row follows the fingers closely, keeping their speed for when they lift (SwiftUI's
+/// interactive spring), then glides to rest. The window runs its springs `PACE` times faster.
+const TRACK: Spring = Spring::from_response(0.15 * PACE, 0.86);
+const SETTLE: Spring = Spring::new(0.4 * PACE, 0.0);
 
 pub struct Swipe {
     state: SwipeState<String>,
@@ -36,6 +43,7 @@ impl Default for Swipe {
     fn default() -> Self {
         let config = SwipeConfig::default()
             .action_width(BUTTON_W)
+            .full_swipe_fraction(ARM)
             .overswipe_limit(24.0);
         Self {
             state: SwipeState::with_config(config),
@@ -75,8 +83,10 @@ impl Swipe {
         bounds
     }
 
-    fn release(&mut self, id: String, width: f32, now: f64) {
+    fn release(&mut self, id: String, width: f32, now: f64, tx: &mut Tx) {
         self.due = None;
+        tx.animated();
+        tx.motion(SETTLE);
         let effects = self.state.step(SwipeEvent::DragEnd {
             id,
             logical_dx: self.dx,
@@ -107,9 +117,10 @@ impl Swipe {
         if ev.phase == GesturePhase::Ended {
             self.phased = false;
             if dragging && ev.cancelled {
+                tx.motion(SETTLE);
                 drop(self.state.step(SwipeEvent::DragCancel { id }));
             } else if dragging {
-                self.release(id, width, now);
+                self.release(id, width, now, tx);
             }
             return dragging;
         }
@@ -127,12 +138,19 @@ impl Swipe {
         }
         self.dx += ev.dx;
         self.at = now;
-        drop(self.state.step(SwipeEvent::DragMove {
+        tx.motion(TRACK);
+        let effects = self.state.step(SwipeEvent::DragMove {
             id,
             logical_dx: self.dx,
             bounds: self.bounds(width),
             now,
-        }));
+        });
+        // A tap on a Force Touch trackpad says letting go now deletes.
+        for effect in effects {
+            if let SwipeEffect::FullSwipeArmed { .. } = effect {
+                tx.haptic(Haptic::Impact(ImpactStrength::Medium));
+            }
+        }
         self.due = (!self.phased).then(|| tx.clock() + IDLE);
         if let Some(due) = self.due {
             tx.wake_at(due);
@@ -148,7 +166,7 @@ impl Swipe {
                     self.due = None;
                     return false;
                 };
-                self.release(id.clone(), width, self.at + 1.0);
+                self.release(id.clone(), width, self.at + 1.0, tx);
                 true
             }
             Some(due) => {

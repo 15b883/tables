@@ -456,11 +456,14 @@ fn a_long_swipe_deletes_and_undo_puts_the_table_back() {
         let ids =
             |w: &Window| -> Vec<String> { w.rt.state.docs.iter().map(|d| d.id.clone()).collect() };
         let before = ids(&w);
-        // Past the buttons, but not far enough to delete.
-        w.trackpad("row-of-trip", &[(-30.0, 2.0); 4], phases);
+        // Past the buttons, but not far enough to delete, which Notes takes about 3/4 of the row.
+        w.trackpad("row-of-trip", &[(-40.0, 2.0); 4], phases);
         assert!(w.rt.state.swipe.is_open("trip") && ids(&w) == before);
-        // Further, and the open table goes, with the next one opening in its place.
+        assert!(w.rt.take_haptics().is_empty());
+        // Further, and the open table goes, with the next one opening in its place. A trackpad
+        // taps once as the swipe gets far enough.
         w.trackpad("row-of-budget", &[(-60.0, 0.0); 4], phases);
+        assert_eq!(w.rt.take_haptics().len(), 1);
         assert_eq!(ids(&w), ["trip", "mortgage", "books"]);
         assert_eq!(w.rt.state.doc().id, "trip");
         assert!(!w.rt.state.swipe.is_open("trip"));
