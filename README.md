@@ -20,7 +20,9 @@ Tables is written in Rust with [Rune](https://github.com/anomalyco/rune).
 
 ## Installing Tables
 
-You need a Mac with Xcode's command line tools and [Rust](https://rustup.rs). Build the app, then move it to your Applications folder:
+[Download Tables](https://github.com/taylorotwell/tables/releases/latest/download/Tables.zip), unzip it, and move it to your Applications folder. It requires a Mac with Apple silicon.
+
+To build it yourself, you need Xcode's command line tools and [Rust](https://rustup.rs):
 
 ```bash
 git clone https://github.com/taylorotwell/tables
