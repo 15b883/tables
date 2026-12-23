@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 use rune::{AppHandle, PopupItem, PopupMenu, Tx};
 
 use crate::app::{App, now_ms};
+use crate::l10n::tr;
 use crate::samples;
 use crate::store::{self, Saved};
 
@@ -136,7 +137,7 @@ impl Syncer {
         self.read(&snap.dir);
         self.trouble = None;
         if self.files.values().any(|(_, f)| f.is_none()) {
-            self.trouble = Some("Some tables can’t be read yet".into());
+            self.trouble = Some(tr("Some tables can’t be read yet").into());
         }
         if self.files.is_empty() {
             // The app never leaves a folder empty, so this one was reset or swapped. Fill it
@@ -347,8 +348,7 @@ fn tidy_id(stem: &str) -> String {
 }
 
 fn copy_title(title: &str) -> String {
-    let title = if title.is_empty() { "Untitled" } else { title };
-    format!("{title} (copy)")
+    crate::l10n::copy_title(title)
 }
 
 /// FNV-1a over everything but the edit time. Saved between runs, so it can't be Rust's own
@@ -363,10 +363,10 @@ fn hash(saved: &Saved) -> u64 {
 
 fn explain(e: &io::Error) -> &'static str {
     match e.kind() {
-        io::ErrorKind::NotFound => "Folder not found",
-        io::ErrorKind::PermissionDenied => "No permission for this folder",
-        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "The disk is full",
-        _ => "Can’t use this folder right now",
+        io::ErrorKind::NotFound => tr("Folder not found"),
+        io::ErrorKind::PermissionDenied => tr("No permission for this folder"),
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => tr("The disk is full"),
+        _ => tr("Can’t use this folder right now"),
     }
 }
 
@@ -642,7 +642,7 @@ impl App {
     }
 
     pub fn place(&self) -> String {
-        (self.link.dir.as_deref()).map_or_else(|| "On This Mac".into(), place)
+        (self.link.dir.as_deref()).map_or_else(|| tr("On This Mac").into(), place)
     }
 
     pub fn place_menu(&self) -> PopupMenu {
@@ -650,7 +650,7 @@ impl App {
         let within = |root: &Path| here.is_some_and(|dir| dir.starts_with(root));
         let drives = drives();
         let mut menu = PopupMenu::new()
-            .item(PopupItem::new("local", "On This Mac Only").checked(here.is_none()))
+            .item(PopupItem::new("local", tr("On This Mac Only")).checked(here.is_none()))
             .separator();
         for (name, root) in &drives {
             let id = format!("drive:{}", root.display());
@@ -659,11 +659,11 @@ impl App {
         if let Some(dir) = here.filter(|_| !drives.iter().any(|(_, root)| within(root))) {
             menu = menu.item(PopupItem::new("same", place(dir)).checked(true));
         }
-        menu = menu.item(PopupItem::new("folder", "Choose Folder…"));
+        menu = menu.item(PopupItem::new("folder", tr("Choose Folder…")));
         if here.is_some() {
             menu = menu
                 .separator()
-                .item(PopupItem::new("show-folder", "Show Folder"));
+                .item(PopupItem::new("show-folder", tr("Show Folder")));
         }
         menu
     }
@@ -674,8 +674,8 @@ impl App {
             "local" => self.keep_in(None),
             "folder" => {
                 let options = rune::FileDialogOptions {
-                    title: "Keep tables in a folder".into(),
-                    confirm_label: Some("Keep Tables Here".into()),
+                    title: tr("Keep tables in a folder").into(),
+                    confirm_label: Some(tr("Keep Tables Here").into()),
                     ..Default::default()
                 };
                 tx.open_folder(options, |s: &mut Self, picked, _| {
@@ -845,7 +845,7 @@ mod tests {
         a.sync();
         for mac in [&a, &b] {
             assert_eq!(mac.cell("trip"), "a's");
-            let copy = mac.app.docs.iter().find(|d| d.title.ends_with("(copy)"));
+            let copy = mac.app.docs.iter().find(|d| d.title.ends_with(" 副本"));
             assert_eq!(mac.cell(&copy.unwrap().id), "b's");
             assert_eq!(mac.app.docs.len(), 5);
         }
@@ -879,7 +879,7 @@ mod tests {
         a.set("trip", "offline");
         a.sync();
         assert_eq!(a.app.docs.len(), 4);
-        assert_eq!(a.app.link.trouble.as_deref(), Some("Folder not found"));
+        assert_eq!(a.app.link.trouble.as_deref(), Some(tr("Folder not found")));
         assert!(!shared.0.exists());
 
         std::fs::rename(&away, &shared.0).unwrap();
@@ -912,7 +912,7 @@ mod tests {
             assert_eq!(mac.cell("budget"), "mine");
             assert_eq!(mac.app.docs.len(), 4);
         }
-        let copy = a.app.docs.iter().find(|d| d.title == "Reading List (copy)");
+        let copy = a.app.docs.iter().find(|d| d.title == "Reading List 副本");
         assert_eq!(a.cell(&copy.unwrap().id), "kept");
     }
 
@@ -934,7 +934,7 @@ mod tests {
         a.sync();
         b.sync();
         for mac in [&a, &b] {
-            let copies = (mac.app.docs.iter()).filter(|d| d.title == "Lisbon in April (copy)");
+            let copies = (mac.app.docs.iter()).filter(|d| d.title == "Lisbon in April 副本");
             assert_eq!(copies.count(), 1);
             assert_eq!(mac.app.docs.len(), 5);
             assert!(mac.app.link.trouble.is_some());

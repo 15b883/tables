@@ -12,6 +12,7 @@ use serde_json::{Map, Value as Json, json};
 use toml_edit::{Array, DocumentMut, Item, Table, value};
 
 use crate::app::App;
+use crate::l10n::tr;
 
 /// What Tables is called in their lists of servers.
 const NAME: &str = "tables";
@@ -74,12 +75,7 @@ impl Kind {
 
     /// The settings with Tables at `exe` added, or taken out.
     fn edit(self, text: &str, exe: Option<&str>) -> Result<String, String> {
-        let odd = || {
-            format!(
-                "{}’s settings list servers in a way Tables can’t edit",
-                self.name()
-            )
-        };
+        let odd = || format!("{} 的设置列出服务器的方式无法由 Tables 修改", self.name());
         match self {
             Self::Claude => {
                 let mut all = json_settings(text)?;
@@ -130,7 +126,7 @@ impl Kind {
             Ok(())
         } else {
             Err(format!(
-                "{} already has another server named “tables”",
+                "{} 里已经有另一个叫 “tables” 的服务器",
                 self.name()
             ))
         }
@@ -141,11 +137,11 @@ fn json_settings(text: &str) -> Result<Json, String> {
     if text.trim().is_empty() {
         return Ok(Json::Object(Map::new()));
     }
-    serde_json::from_str(text).map_err(|_| "Its settings file has a mistake in it".into())
+    serde_json::from_str(text).map_err(|_| tr("Its settings file has a mistake in it").into())
 }
 
 fn toml_settings(text: &str) -> Result<DocumentMut, String> {
-    (text.parse()).map_err(|_| "Its settings file has a mistake in it".into())
+    (text.parse()).map_err(|_| tr("Its settings file has a mistake in it").into())
 }
 
 /// An app found on this Mac.
@@ -239,7 +235,7 @@ impl Connect {
         }
         let path = kind.settings(&self.home);
         let text = kind.edit(&read(&path)?, on.then_some(&*exe))?;
-        replace(&path, &text).map_err(|e| format!("Couldn’t save its settings: {e}"))
+        replace(&path, &text).map_err(|e| format!("无法保存它的设置：{e}"))
     }
 }
 
@@ -247,7 +243,7 @@ impl Connect {
 /// disk image goes away.
 pub fn check_installed(path: &str) -> Result<(), String> {
     if path.contains("/AppTranslocation/") || path.starts_with("/Volumes/") {
-        return Err("Move Tables to your Applications folder first, then open it again".into());
+        return Err(tr("Move Tables to your Applications folder first, then open it again").into());
     }
     Ok(())
 }
@@ -256,7 +252,7 @@ pub fn check_installed(path: &str) -> Result<(), String> {
 fn read(path: &Path) -> Result<String, String> {
     match fs::read_to_string(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        text => text.map_err(|e| format!("Couldn’t read its settings: {e}")),
+        text => text.map_err(|e| format!("无法读取它的设置：{e}")),
     }
 }
 

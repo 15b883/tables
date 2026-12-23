@@ -13,6 +13,7 @@ use crate::edit::Place;
 use crate::engine::tailwind::HUES;
 use crate::engine::{Calc, Cell, Format, HAlign, Pos, Tint, Value, date, value};
 use crate::grid;
+use crate::l10n::{tr, trd};
 use crate::store::{self, Doc};
 use crate::swipe;
 use crate::theme::{PACE, Theme, font, icons, theme};
@@ -152,10 +153,18 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
                 .grow(1.0)
         })
         .child(
-            icon_button(t, "hide-sidebar", "Hide Sidebar", &icons::SIDEBAR, false)
-                .on_press(command("sidebar")),
+            icon_button(
+                t,
+                "hide-sidebar",
+                tr("Hide Sidebar"),
+                &icons::SIDEBAR,
+                false,
+            )
+            .on_press(command("sidebar")),
         )
-        .child(icon_button(t, "new", "New Table", &icons::COMPOSE, false).on_press(command("new")));
+        .child(
+            icon_button(t, "new", tr("New Table"), &icons::COMPOSE, false).on_press(command("new")),
+        );
 
     let query = &app.search.text;
     let mut search = row()
@@ -171,8 +180,8 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         .child(
             text_input(&app.search, font(13.0, 400.0))
                 .key("search")
-                .label("Search tables")
-                .placeholder("Search", t.muted)
+                .label(tr("Search tables"))
+                .placeholder(tr("Search"), t.muted)
                 .single_line()
                 .color(t.text)
                 .caret(t.accent, t.accent.alpha(0.25))
@@ -192,7 +201,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         search = search.child(
             el().key("clear-search")
                 .role("button")
-                .label("Clear search")
+                .label(tr("Clear search"))
                 .size(18.0, 18.0)
                 .center()
                 .radius(9.0)
@@ -228,7 +237,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         });
     list = if rows.is_empty() {
         list.child(
-            text("No matches")
+            text(tr("No matches"))
                 .font(font(13.0, 400.0))
                 .color(t.muted)
                 .align(Align::Center)
@@ -256,12 +265,12 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         let mut deleted = footer_button(
             t,
             "recently-deleted",
-            "Recently Deleted",
+            tr("Recently Deleted"),
             &icons::TRASH,
             count,
             ink,
         )
-        .help("Recently Deleted")
+        .help(tr("Recently Deleted"))
         .on_press(command("deleted"));
         if on {
             deleted = deleted.checked(true).fill(selected_fill(t));
@@ -324,9 +333,9 @@ fn footer_button(
 fn update_button(app: &App, t: &Theme) -> Option<El> {
     let version = app.updates.available.as_ref()?;
     let shown = if app.updates.installing {
-        "Updating…".into()
+        tr("Updating…").into()
     } else {
-        format!("Update to {version}")
+        format!("更新到 {version}")
     };
     Some(
         footer_button(
@@ -350,9 +359,9 @@ fn agents_button(app: &App, t: &Theme) -> Option<El> {
         .collect();
     let shown = if on.is_empty() {
         let found: Vec<&str> = agents.iter().map(|a| a.kind.name()).collect();
-        format!("Connect {}", found.join(" or "))
+        format!("连接 {}", found.join(" 或 "))
     } else {
-        format!("{} connected", on.join(" and "))
+        format!("已连接 {}", on.join(" 和 "))
     };
     (!agents.is_empty()).then(|| {
         footer_button(t, "agents", &shown, &icons::SPARK, shown.clone(), t.muted)
@@ -369,7 +378,14 @@ fn storage(app: &App, t: &Theme) -> El {
     } else {
         &icons::LAPTOP
     };
-    let mut line = footer_button(t, "storage", "Where tables are kept", glyph, place, t.muted);
+    let mut line = footer_button(
+        t,
+        "storage",
+        tr("Where tables are kept"),
+        glyph,
+        place,
+        t.muted,
+    );
     if let Some(trouble) = &app.link.trouble {
         line = line.help(trouble.clone()).child(
             text(trouble.clone())
@@ -400,7 +416,11 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
     } else {
         d.title.as_str()
     };
-    let title = if title.is_empty() { "Untitled" } else { title };
+    let title = if title.is_empty() {
+        tr("Untitled")
+    } else {
+        title
+    };
     let (id, menu_id) = (d.id.clone(), d.id.clone());
     let preview = preview(app, d, open);
     let e = col()
@@ -423,9 +443,9 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
         .on_secondary_press(move |_: &mut App, at: PointerPress, tx: &mut Tx| {
             let id = menu_id.clone();
             let menu = PopupMenu::new()
-                .item(PopupItem::new("duplicate", "Duplicate"))
+                .item(PopupItem::new("duplicate", tr("Duplicate")))
                 .separator()
-                .item(PopupItem::new("delete", "Delete").destructive(true));
+                .item(PopupItem::new("delete", tr("Delete")).destructive(true));
             tx.popup_menu(menu, at, move |s: &mut App, picked, tx| match picked {
                 Some("duplicate") => s.duplicate_doc(&id, tx),
                 Some("delete") => s.delete_doc(&id, tx),
@@ -461,9 +481,9 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
 /// What can be done to a deleted table, from its menu or its swipe.
 fn deleted_menu() -> PopupMenu {
     PopupMenu::new()
-        .item(PopupItem::new("recover", "Recover"))
+        .item(PopupItem::new("recover", tr("Recover")))
         .separator()
-        .item(PopupItem::new("purge", "Delete Permanently").destructive(true))
+        .item(PopupItem::new("purge", tr("Delete Permanently")).destructive(true))
 }
 
 fn deleted_pick(s: &mut App, id: &str, picked: Option<&str>, tx: &mut Tx) {
@@ -480,10 +500,10 @@ fn purge_asking(s: &mut App, id: &str, tx: &mut Tx) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let answer =
-            rune::MessageDialog::new("Are you sure you want to delete the table permanently?")
-                .detail("You cannot undo this action.")
-                .button(rune::MessageButton::default_action("Delete"))
-                .button(rune::MessageButton::cancel("Cancel"))
+            rune::MessageDialog::new(tr("Are you sure you want to delete the table permanently?"))
+                .detail(tr("You cannot undo this action."))
+                .button(rune::MessageButton::default_action(tr("Delete")))
+                .button(rune::MessageButton::cancel(tr("Cancel")))
                 .try_show();
         if answer.is_supported() && answer.clicked() != Some(0) {
             return;
@@ -501,12 +521,12 @@ fn deleted_head(t: &Theme) -> El {
         .pb(8.0)
         .gap(2.0)
         .child(
-            text("Recently Deleted")
+            text(tr("Recently Deleted"))
                 .font(font(15.0, 600.0))
                 .color(t.text),
         )
         .child(
-            text("Deleted for good after 30 days.")
+            text(tr("Deleted for good after 30 days."))
                 .font(font(12.0, 400.0))
                 .color(t.muted)
                 .wrap(),
@@ -516,16 +536,12 @@ fn deleted_head(t: &Theme) -> El {
 /// A deleted table in the list, with how long it has left.
 fn deleted_entry(app: &App, t: &Theme, d: &Doc, left_ms: i64) -> El {
     let title = if d.title.is_empty() {
-        "Untitled"
+        tr("Untitled")
     } else {
         d.title.as_str()
     };
     let days = (left_ms.max(0) + 86_399_999) / 86_400_000;
-    let left = if days == 1 {
-        "1 day left".into()
-    } else {
-        format!("{days} days left")
-    };
+    let left = format!("还剩 {days} 天");
     let preview = preview(app, d, false);
     let (id, menu_id, key) = (d.id.clone(), d.id.clone(), format!("table-{}", d.id));
     let e = col()
@@ -599,8 +615,8 @@ fn swipeable(app: &App, d: &Doc, row_el: El) -> El {
         let mut face = row()
             .key(format!("{name}-{id}"))
             .role("button")
-            .label(name.to_string())
-            .help(name.to_string())
+            .label(trd(name))
+            .help(trd(name))
             .w(pill)
             .h(swipe::CIRCLE)
             .items_center()
@@ -663,7 +679,7 @@ fn swipeable(app: &App, d: &Doc, row_el: El) -> El {
 fn preview(app: &App, d: &Doc, open: bool) -> String {
     let words = grid_words(app, d, open);
     if words.is_empty() {
-        "Empty table".into()
+        tr("Empty table").into()
     } else {
         words.join(", ")
     }
@@ -716,19 +732,15 @@ fn when(ms: i64, today: f64) -> String {
     match (today - day) as i64 {
         ..=0 => {
             let l = LocalTime::at(ms);
-            format!(
-                "{}:{:02} {}",
-                (l.hour + 11) % 12 + 1,
-                l.minute,
-                if l.hour < 12 { "AM" } else { "PM" }
-            )
+            let hour = (l.hour + 11) % 12 + 1;
+            let mark = if l.hour < 12 { "上午" } else { "下午" };
+            format!("{mark} {hour}:{:02}", l.minute)
         }
-        1 => "Yesterday".into(),
-        2..=6 => date::pattern(day, "dddd").unwrap_or_default(),
-        _ => date::pattern(day, "m/d/yy").unwrap_or_default(),
+        1 => tr("Yesterday").into(),
+        2..=6 => trd(&date::pattern(day, "dddd").unwrap_or_default()),
+        _ => date::pattern(day, "yyyy/m/d").unwrap_or_default(),
     }
 }
-
 // The toolbar
 
 fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
@@ -742,15 +754,25 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
     let mut left = row().grow(1.0).min_w(0.0).items_center().gap(8.0);
     if !app.sidebar {
         left = left.child(
-            icon_button(t, "show-sidebar", "Show Sidebar", &icons::SIDEBAR, false)
-                .on_press(command("sidebar")),
+            icon_button(
+                t,
+                "show-sidebar",
+                tr("Show Sidebar"),
+                &icons::SIDEBAR,
+                false,
+            )
+            .on_press(command("sidebar")),
         );
     }
     // The title hugs the name, as Contacts does, so the empty toolbar beside it drags the window.
     // A field fit to its text leaves no room for the caret after the last letter and scrolls
     // the name aside to make some, so a hidden copy of the name, or of the placeholder when
     // it's empty, one caret wider, sets the width instead.
-    let shown_title = if app.title.text.is_empty() { "Untitled" } else { app.title.text.as_str() };
+    let shown_title = if app.title.text.is_empty() {
+        tr("Untitled")
+    } else {
+        app.title.text.as_str()
+    };
     let title_width = text(shown_title)
         .font(font(15.0, 600.0))
         .truncate()
@@ -759,52 +781,54 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
         .pr(6.0 + 2.0)
         .h(0.0)
         .a11y_hidden();
-    left = left.child(col().min_w(0.0).max_w(320.0).child(title_width).child(
-        text_input(&app.title, font(15.0, 600.0))
-            .key("title")
-            .label("Table name")
-            .placeholder("Untitled", t.faint)
-            .single_line()
-            .color(t.text)
-            .caret(t.accent, t.accent.alpha(0.25))
-            .align_y(Align::Center)
-            .no_focus_ring()
-            .h(28.0)
-            .px(6.0)
-            .radius(6.0)
-            .hover(t.hover)
-            .w_full()
-            // The click that starts a rename selects the whole name, as in Finder and Pages, so
-            // typing replaces it; once editing, clicks place the caret.
-            .select_all_on_focus(true)
-            .on_input_press(|s: &mut App, _, tx| {
-                if s.title.focused {
-                    return false;
-                }
-                tx.focus("title", false);
-                true
-            })
-            .on_edit(|s: &mut App| &mut s.title)
-            .on_submit(|s: &mut App, tx| {
-                s.rename(tx);
-                tx.blur();
-            })
-            .on_focus_change(|s: &mut App, on, tx| {
-                if !on {
+    left = left.child(
+        col().min_w(0.0).max_w(320.0).child(title_width).child(
+            text_input(&app.title, font(15.0, 600.0))
+                .key("title")
+                .label(tr("Table name"))
+                .placeholder(tr("Untitled"), t.faint)
+                .single_line()
+                .color(t.text)
+                .caret(t.accent, t.accent.alpha(0.25))
+                .align_y(Align::Center)
+                .no_focus_ring()
+                .h(28.0)
+                .px(6.0)
+                .radius(6.0)
+                .hover(t.hover)
+                .w_full()
+                // The click that starts a rename selects the whole name, as in Finder and Pages, so
+                // typing replaces it; once editing, clicks place the caret.
+                .select_all_on_focus(true)
+                .on_input_press(|s: &mut App, _, tx| {
+                    if s.title.focused {
+                        return false;
+                    }
+                    tx.focus("title", false);
+                    true
+                })
+                .on_edit(|s: &mut App| &mut s.title)
+                .on_submit(|s: &mut App, tx| {
                     s.rename(tx);
-                }
-            }),
-    ));
+                    tx.blur();
+                })
+                .on_focus_change(|s: &mut App, on, tx| {
+                    if !on {
+                        s.rename(tx);
+                    }
+                }),
+        ),
+    );
 
     let format_name = match app.shown_format() {
-        Format::Auto => "Automatic",
-        Format::Number => "Number",
-        Format::Currency => "Currency",
-        Format::Percent => "Percent",
-        Format::Date => "Date",
-        Format::Text => "Plain Text",
+        Format::Auto => tr("Automatic"),
+        Format::Number => tr("Number"),
+        Format::Currency => tr("Currency"),
+        Format::Percent => tr("Percent"),
+        Format::Date => tr("Date"),
+        Format::Text => tr("Plain Text"),
     };
-    let format = button(t, "format", "Number Format")
+    let format = button(t, "format", tr("Number Format"))
         .pl(10.0)
         .pr(5.0)
         .gap(2.0)
@@ -832,7 +856,7 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
     row()
         .key("toolbar")
         .role("toolbar")
-        .label("Formatting")
+        .label(tr("Formatting"))
         .w_full()
         .h(BAR_H)
         .items_center()
@@ -850,23 +874,23 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
                 .child(format)
                 .child(gap())
                 .child(
-                    icon_button(t, "bold", "Bold", &icons::BOLD, style.bold)
+                    icon_button(t, "bold", tr("Bold"), &icons::BOLD, style.bold)
                         .on_press(command("bold")),
                 )
                 .child(
-                    icon_button(t, "italic", "Italic", &icons::ITALIC, style.italic)
+                    icon_button(t, "italic", tr("Italic"), &icons::ITALIC, style.italic)
                         .on_press(command("italic")),
                 )
                 .child(swatch_button(
                     "text-color",
-                    "Text Color",
+                    tr("Text Color"),
                     &icons::LETTER,
                     Popover::TextColor,
                     style.color.map_or(t.text, |c| t.ink(c)),
                 ))
                 .child(swatch_button(
                     "fill-color",
-                    "Fill Color",
+                    tr("Fill Color"),
                     &icons::BUCKET,
                     Popover::Fill,
                     style
@@ -876,30 +900,30 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
                 .child(gap())
                 .child(align_button(
                     "left",
-                    "Align Left",
+                    tr("Align Left"),
                     &icons::LEFT,
                     HAlign::Left,
                 ))
                 .child(align_button(
                     "center",
-                    "Align Center",
+                    tr("Align Center"),
                     &icons::CENTER,
                     HAlign::Center,
                 ))
                 .child(align_button(
                     "right",
-                    "Align Right",
+                    tr("Align Right"),
                     &icons::RIGHT,
                     HAlign::Right,
                 ))
                 .child(gap())
                 .child(
-                    icon_button(t, "total", "Insert Total", &icons::SUM, false).on_press(
+                    icon_button(t, "total", tr("Insert Total"), &icons::SUM, false).on_press(
                         |_: &mut App, tx: &mut Tx| open_menu(tx, actions::total_menu(), "total"),
                     ),
                 )
                 .child(
-                    icon_button(t, "more", "More", &icons::MORE, false).on_press(
+                    icon_button(t, "more", tr("More"), &icons::MORE, false).on_press(
                         |s: &mut App, tx: &mut Tx| open_menu(tx, actions::more_menu(s), "more"),
                     ),
                 ),
@@ -913,7 +937,7 @@ fn formula_bar(app: &App, t: &Theme, hair: f32) -> El {
     let name = if r.is_single() {
         sel.active.to_string()
     } else if r.rows() == sheet.rows() && r.cols() == sheet.cols() {
-        "All".into()
+        tr("All").into()
     } else if r.rows() == sheet.rows() {
         format!(
             "{}:{}",
@@ -930,7 +954,7 @@ fn formula_bar(app: &App, t: &Theme, hair: f32) -> El {
     let input = if editing_here {
         text_input(&app.input, style)
             .key(Place::Bar.key())
-            .label("Formula")
+            .label(tr("Formula"))
             .single_line()
             .color(t.text)
             .caret(t.accent, t.accent.alpha(0.25))
@@ -946,7 +970,7 @@ fn formula_bar(app: &App, t: &Theme, hair: f32) -> El {
         };
         text(shown)
             .key("bar")
-            .label("Formula")
+            .label(tr("Formula"))
             .color(t.text)
             .font(style)
             .align_y(Align::Center)
@@ -963,7 +987,7 @@ fn formula_bar(app: &App, t: &Theme, hair: f32) -> El {
             })
     };
     let error = match app.calc.values().get(&sel.active).map(|c| &c.value) {
-        Some(Value::Err(e)) if app.editing.is_none() => Some(e.explain()),
+        Some(Value::Err(e)) if app.editing.is_none() => Some(tr(e.explain())),
         _ => None,
     };
     let mut bar = row()
@@ -1028,16 +1052,16 @@ fn summary(app: &App, t: &Theme) -> Option<El> {
     let shown = |n: f64| value::display(&Value::Num(n), s.format, None);
     let mut parts = Vec::new();
     if s.numbers > 1 && s.format != Format::Date {
-        parts.push(("Sum", shown(s.sum)));
+        parts.push((tr("Sum"), shown(s.sum)));
         let mean = s.sum / s.numbers as f64;
         let mean = if s.format == Format::Auto {
             value::general(value::round_half_up(mean, 2), 12)
         } else {
             shown(mean)
         };
-        parts.push(("Average", mean));
+        parts.push((tr("Average"), mean));
     }
-    parts.push(("Count", s.filled.to_string()));
+    parts.push((tr("Count"), s.filled.to_string()));
     let pairs = parts.into_iter().map(|(name, v)| {
         row()
             .gap(5.0)
@@ -1048,7 +1072,7 @@ fn summary(app: &App, t: &Theme) -> Option<El> {
         panel(t)
             .key("summary")
             .role("status")
-            .label("Selection totals")
+            .label(tr("Selection totals"))
             .anchored(grid::SCROLLER, Side::Bottom, Align::End, -46.0)
             .mr(18.0)
             .h(32.0)
@@ -1083,7 +1107,7 @@ fn assist(app: &App, t: &Theme) -> Option<El> {
                 .instant_changes()
                 .child(text(f.name).font(font(12.0, 600.0)).color(t.text))
                 .child(
-                    text(format!("({})", f.args))
+                    text(format!("({})", tr(f.args)))
                         .font(font(12.0, 400.0))
                         .color(t.muted),
                 ),
@@ -1109,7 +1133,7 @@ fn assist(app: &App, t: &Theme) -> Option<El> {
             .radius(6.0)
             .child(text(f.name).font(font(12.0, 600.0)).color(ink))
             .child(
-                text(f.help)
+                text(tr(f.help))
                     .font(font(12.0, 400.0))
                     .color(sub)
                     .truncate()
@@ -1127,7 +1151,7 @@ fn assist(app: &App, t: &Theme) -> Option<El> {
         panel(t)
             .key("completions")
             .role("listbox")
-            .label("Functions")
+            .label(tr("Functions"))
             .anchored(anchor, Side::Bottom, Align::Start, 6.0)
             .instant_changes()
             .child(col().w(340.0).padding(5.0).children(rows)),
@@ -1146,19 +1170,19 @@ fn agents(app: &App, t: &Theme, hair: f32) -> El {
             col()
                 .gap(3.0)
                 .child(
-                    text("Work on tables with AI")
+                    text(tr("Work on tables with AI"))
                         .font(font(13.0, 600.0))
                         .color(t.text),
                 )
                 .child(line(
-                    "Connected apps can create, read, and edit your tables.".into(),
+                    tr("Connected apps can create, read, and edit your tables.").into(),
                     t.muted,
                 )),
         )
         .child(el().w_full().h(hair).fill(t.edge));
     if app.connect.agents.is_empty() {
         list = list.child(line(
-            "Install the Claude or ChatGPT desktop app to connect it here.".into(),
+            tr("Install the Claude or ChatGPT desktop app to connect it here.").into(),
             t.muted,
         ));
     }
@@ -1167,16 +1191,16 @@ fn agents(app: &App, t: &Theme, hair: f32) -> El {
         let on = agent.is_connected();
         let (status, ink) = match &agent.state {
             Err(why) => (why.clone(), t.danger),
-            Ok(_) if agent.changed => (format!("Restart {name} to finish"), t.text),
-            Ok(true) => ("Connected".into(), t.accent),
-            Ok(false) => (kind.about().into(), t.muted),
+            Ok(_) if agent.changed => (format!("重新打开 {name} 后生效"), t.text),
+            Ok(true) => (tr("Connected").into(), t.accent),
+            Ok(false) => (tr(kind.about()).into(), t.muted),
         };
         let face = el().size(32.0, 32.0);
         let face = match &agent.icon {
             Some(image) => face.pixels(image.pixels()),
             None => face,
         };
-        let verb = if on { "Disconnect" } else { "Connect" };
+        let verb = if on { tr("Disconnect") } else { tr("Connect") };
         let act = el()
             .key(format!("connect-{name}"))
             .role("button")
@@ -1214,7 +1238,7 @@ fn agents(app: &App, t: &Theme, hair: f32) -> El {
     panel(t)
         .key("agents-panel")
         .role("dialog")
-        .label("Connect Claude or ChatGPT")
+        .label(tr("Connect Claude or ChatGPT"))
         .anchored("agents", Side::Top, Align::Start, 6.0)
         .on_escape(|s: &mut App, _| s.popover = None)
         .child(list)
@@ -1254,8 +1278,8 @@ fn palette(app: &App, t: &Theme, p: Popover) -> El {
         };
         el().key(format!("tint-{name}"))
             .role("button")
-            .label(name.clone())
-            .help(name)
+            .label(trd(&name))
+            .help(trd(&name))
             .checked(now == tint)
             .focusable(true)
             .size(28.0, 28.0)
@@ -1274,7 +1298,7 @@ fn palette(app: &App, t: &Theme, p: Popover) -> El {
     let more = row()
         .key("more-colors")
         .role("button")
-        .label("More Colors")
+        .label(tr("More Colors"))
         .focusable(true)
         .w_full()
         .h(26.0)
@@ -1283,7 +1307,12 @@ fn palette(app: &App, t: &Theme, p: Popover) -> El {
         .items_center()
         .radius(6.0)
         .hover(t.hover)
-        .child(text("More").font(font(13.0, 400.0)).color(t.text).grow(1.0))
+        .child(
+            text(tr("More"))
+                .font(font(13.0, 400.0))
+                .color(t.text)
+                .grow(1.0),
+        )
         .child(icon(&icons::CHEVRON, 14.0).color(t.muted))
         .on_hover_change(|s: &mut App, over, _| s.more_colors |= over)
         .on_press(|s: &mut App| s.more_colors = true);
@@ -1294,7 +1323,11 @@ fn palette(app: &App, t: &Theme, p: Popover) -> El {
     };
     panel(t)
         .key("palette")
-        .label(if fill { "Fill Color" } else { "Text Color" })
+        .label(if fill {
+            tr("Fill Color")
+        } else {
+            tr("Text Color")
+        })
         .anchored(
             if fill { "fill-color" } else { "text-color" },
             Side::Bottom,
@@ -1337,11 +1370,11 @@ fn tailwind(app: &App, t: &Theme, p: Popover) -> El {
         .chunks(HUES.len())
         .map(|r| row().children(r.iter().map(|c| square(*c))));
     let named = app.over_color.or(now.filter(|c| c.fixed().is_some()));
-    let name = named.map_or_else(|| "Tailwind Colors".into(), Tint::name);
+    let name = named.map_or_else(|| tr("Tailwind Colors").into(), Tint::name);
     let plain = |tint| square(tint).radius(4.0).border(1.0, t.faint);
     panel(t)
         .key("tailwind")
-        .label("Tailwind Colors")
+        .label(tr("Tailwind Colors"))
         .anchored("palette", Side::Bottom, Align::Center, 6.0)
         .on_escape(|s: &mut App, _| s.popover = None)
         .instant_changes()

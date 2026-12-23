@@ -11,6 +11,7 @@ mod connect;
 mod edit;
 mod engine;
 mod grid;
+mod l10n;
 #[cfg(unix)]
 mod mcp;
 mod samples;
@@ -68,11 +69,11 @@ fn leave(s: &mut App, tx: &mut Tx) {
 fn menus() -> Vec<MenuItem<App>> {
     macro_rules! item {
         ($menu:literal, $title:literal, $id:literal) => {
-            MenuItem::new($title, |s: &mut App, tx: &mut Tx| {
+            MenuItem::new(crate::l10n::tr($title), |s: &mut App, tx: &mut Tx| {
                 s.command($id, tx);
             })
             .id($id)
-            .menu($menu)
+            .menu(crate::l10n::tr($menu))
         };
         ($menu:literal, $title:literal, $id:literal, $keys:literal) => {{
             let item = item!($menu, $title, $id);
@@ -86,12 +87,12 @@ fn menus() -> Vec<MenuItem<App>> {
         item!("File", "New Table", "new", "cmd+n"),
         item!("File", "Import CSV…", "import", "cmd+o"),
         item!("File", "Export CSV…", "export", "cmd+shift+e"),
-        MenuItem::separator().menu("File"),
+        MenuItem::separator().menu(crate::l10n::tr("File")),
         item!("File", "Keep Tables in Folder…", "folder"),
         item!("File", "Connect Claude or ChatGPT…", "agents"),
         item!("Format", "Bold", "bold", "cmd+b"),
         item!("Format", "Italic", "italic", "cmd+i"),
-        MenuItem::separator().menu("Format"),
+        MenuItem::separator().menu(crate::l10n::tr("Format")),
         item!("Format", "Automatic", "auto"),
         item!("Format", "Number", "number"),
         item!("Format", "Currency", "currency"),
@@ -102,10 +103,10 @@ fn menus() -> Vec<MenuItem<App>> {
         item!("Table", "Insert Row Below", "row-below"),
         item!("Table", "Insert Column Before", "col-left"),
         item!("Table", "Insert Column After", "col-right"),
-        MenuItem::separator().menu("Table"),
+        MenuItem::separator().menu(crate::l10n::tr("Table")),
         item!("Table", "Delete Rows", "delete-rows"),
         item!("Table", "Delete Columns", "delete-cols"),
-        MenuItem::separator().menu("Table"),
+        MenuItem::separator().menu(crate::l10n::tr("Table")),
         item!("Table", "Sort Ascending", "sort-up"),
         item!("Table", "Sort Descending", "sort-down"),
         item!("Table", "Fill Down", "fill-down", "cmd+d"),
@@ -115,7 +116,9 @@ fn menus() -> Vec<MenuItem<App>> {
     #[cfg(unix)]
     if cfg!(target_os = "macos") {
         // Without a menu named, it goes under About in the app's own.
-        let updates = MenuItem::new("Check for Updates…", |s: &mut App, _| s.updates.check());
+        let updates = MenuItem::new(crate::l10n::tr("Check for Updates…"), |s: &mut App, _| {
+            s.updates.check()
+        });
         return std::iter::once(updates).chain(items).collect();
     }
     items

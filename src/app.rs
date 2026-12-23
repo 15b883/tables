@@ -355,7 +355,7 @@ impl App {
     pub fn duplicate_doc(&mut self, id: &str, tx: &mut Tx) {
         self.settle(tx);
         if let Some(d) = self.docs.iter().find(|d| d.id == id) {
-            let (title, sheet) = (format!("{} copy", d.title), d.sheet.clone());
+            let (title, sheet) = (crate::l10n::copy_title(&d.title), d.sheet.clone());
             self.new_doc(&title, sheet, tx);
         }
     }

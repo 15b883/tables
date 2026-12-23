@@ -11,6 +11,7 @@ use rune::{AppHandle, MessageButton, MessageDialog, Tx};
 
 use crate::app::App;
 use crate::connect;
+use crate::l10n::tr;
 
 const RELEASES: &str = "https://github.com/taylorotwell/tables/releases";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -65,12 +66,12 @@ impl Updates {
                 app.updates.checking = false;
                 match found {
                     Ok(Some(version)) => {
-                        let answer = MessageDialog::new(format!("Tables {version} is available"))
+                        let answer = MessageDialog::new(format!("可以更新到 Tables {version}"))
                             .detail(format!(
-                                "You have {CURRENT}. Tables will restart when the update is ready."
+                                "当前版本是 {CURRENT}。更新准备好之后，Tables 会重新打开。"
                             ))
-                            .button(MessageButton::default_action("Update"))
-                            .button(MessageButton::cancel("Later"))
+                            .button(MessageButton::default_action(tr("Update")))
+                            .button(MessageButton::cancel(tr("Later")))
                             .show();
                         app.updates.available = Some(version);
                         if answer == Some(0) {
@@ -78,12 +79,12 @@ impl Updates {
                         }
                     }
                     Ok(None) => {
-                        MessageDialog::new("Tables is up to date")
-                            .detail(format!("{CURRENT} is the latest version."))
+                        MessageDialog::new(tr("Tables is up to date"))
+                            .detail(format!("{CURRENT} 已是最新版本。"))
                             .show();
                     }
                     Err(why) => {
-                        MessageDialog::new("Couldn’t check for updates")
+                        MessageDialog::new(tr("Couldn’t check for updates"))
                             .detail(why)
                             .show();
                     }
@@ -106,7 +107,7 @@ impl Updates {
                 Ok(()) => tx.relaunch(),
                 Err(why) => {
                     app.updates.installing = false;
-                    MessageDialog::new("Couldn’t update Tables")
+                    MessageDialog::new(tr("Couldn’t update Tables"))
                         .detail(why)
                         .show();
                 }
@@ -134,7 +135,7 @@ fn newer() -> Result<Option<String>, String> {
     let latest = (page.trim().rsplit_once("/tag/v"))
         .map(|(_, version)| version)
         .filter(|v| parts(v).is_some())
-        .ok_or("GitHub didn’t say what the latest version is.")?;
+        .ok_or(tr("GitHub didn’t say what the latest version is."))?;
     Ok((parts(latest) > parts(CURRENT)).then(|| latest.into()))
 }
 
@@ -145,14 +146,14 @@ fn parts(version: &str) -> Option<[u32; 3]> {
 
 /// Downloads a version, makes sure it's really Tables, and swaps it in.
 fn replace(version: &str) -> Result<(), String> {
-    let bundle = bundle().ok_or("Tables isn’t running from an app.")?;
+    let bundle = bundle().ok_or(tr("Tables isn’t running from an app."))?;
     connect::check_installed(&bundle.to_string_lossy())?;
     // Beside the app, so that the swap is only a rename.
     let work = bundle.with_file_name(".Tables-update");
     fs::remove_dir_all(&work).ok();
-    fs::create_dir(&work).map_err(
-        |_| "Your account can’t change the folder Tables is in. Download the new version instead.",
-    )?;
+    fs::create_dir(&work).map_err(|_| {
+        tr("Your account can’t change the folder Tables is in. Download the new version instead.")
+    })?;
     let done = fetch(version, &work).and_then(|new| swap(&new, &bundle, &work.join("old.app")));
     // Should the old app be stuck in there, it's the only copy.
     if bundle.exists() {
@@ -174,18 +175,18 @@ fn fetch(version: &str, work: &Path) -> Result<PathBuf, String> {
     run(Command::new("/usr/bin/codesign")
         .args(["--verify", "--deep", "--strict", "-R", SIGNED])
         .arg(&new))
-    .map_err(|why| format!("The download isn’t signed by the makers of Tables. {why}"))?;
+    .map_err(|why| format!("下载的文件没有 Tables 作者的签名。{why}"))?;
     let got = run(Command::new("/usr/bin/plutil")
         .args(["-extract", "CFBundleShortVersionString", "raw"])
         .arg(new.join("Contents/Info.plist")))?;
     if got.trim() != version {
-        return Err(format!("The download is version {} instead.", got.trim()));
+        return Err(format!("下载到的版本是 {}。", got.trim()));
     }
     Ok(new)
 }
 
 fn swap(new: &Path, bundle: &Path, old: &Path) -> Result<(), String> {
-    let failed = |e| format!("Couldn’t replace the old version: {e}");
+    let failed = |e| format!("无法换上新版本：{e}");
     fs::rename(bundle, old).map_err(failed)?;
     fs::rename(new, bundle)
         .inspect_err(|_| drop(fs::rename(old, bundle)))

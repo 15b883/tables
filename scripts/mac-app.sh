@@ -41,7 +41,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSFileProviderDomainUsageDescription</key><string>Tables keeps your tables in the folder you choose there.</string>
+  <key>NSFileProviderDomainUsageDescription</key><string>Tables 会把表格保存在你选择的文件夹里。</string>
 </dict>
 </plist>
 PLIST

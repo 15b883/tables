@@ -8,6 +8,7 @@ use crate::engine::{
     Cell, Format, HAlign, Pos, Rect, Splice, Style, Tint, Value, col_name, delimited,
 };
 use crate::grid;
+use crate::l10n::tr;
 use crate::store::Selection;
 
 impl App {
@@ -479,9 +480,9 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn import(&mut self, tx: &mut Tx) {
         let options = rune::FileDialogOptions {
-            title: "Import CSV".into(),
+            title: tr("Import CSV").into(),
             filters: vec![(
-                "Tables".into(),
+                "表格文件".into(),
                 vec!["csv".into(), "tsv".into(), "txt".into()],
             )],
             ..Default::default()
@@ -514,12 +515,12 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn export(&mut self, tx: &mut Tx) {
         let name = if self.doc().title.is_empty() {
-            "Untitled"
+            tr("Untitled")
         } else {
             &self.doc().title
         };
         let options = rune::FileDialogOptions {
-            title: "Export CSV".into(),
+            title: tr("Export CSV").into(),
             file_name: Some(format!("{}.csv", name.replace(['/', ':'], "-"))),
             ..Default::default()
         };
@@ -528,7 +529,7 @@ impl App {
             if let Ok(Some(path)) = picked
                 && let Err(e) = std::fs::write(&path, csv)
             {
-                tx.announce(format!("Couldn’t export: {e}"), rune::LiveRegion::Assertive);
+                tx.announce(format!("无法导出：{e}"), rune::LiveRegion::Assertive);
             }
         });
     }
@@ -550,48 +551,49 @@ fn add_sorts(menu: PopupMenu, app: &App) -> PopupMenu {
     let sheet = app.sheet();
     let r = sheet.trim(app.sel().rect());
     let ways = [
-        ("sort-up", "Sort Ascending"),
-        ("sort-down", "Sort Descending"),
+        ("sort-up", tr("Sort Ascending"), tr("Sort Ascending By")),
+        ("sort-down", tr("Sort Descending"), tr("Sort Descending By")),
     ];
     if r.cols() == 1 {
-        return add(menu, &ways);
+        let flat = ways.map(|(id, title, _)| (id, title));
+        return add(menu, &flat);
     }
-    ways.into_iter().fold(menu, |m, (id, title)| {
+    ways.into_iter().fold(menu, |m, (id, _, submenu)| {
         let columns = (r.min.col..=r.max.col).map(|c| {
             let heading = Pos::new(c, 0);
-            let mut name = format!("Column {}", col_name(c));
+            let mut name = format!("列 {}", col_name(c));
             if sheet.header && !sheet.input(heading).is_empty() {
-                name = format!("{name} ({})", app.calc.display(sheet, heading));
+                name = format!("{name}（{}）", app.calc.display(sheet, heading));
             }
             PopupItem::new(format!("{id}:{c}"), name)
         });
-        m.submenu(format!("{title} By"), PopupMenu::new().items(columns))
+        m.submenu(submenu, PopupMenu::new().items(columns))
     })
 }
 
 pub fn cell_menu(app: &App) -> PopupMenu {
     let r = app.sel().rect();
     let rows = if r.rows() == 1 {
-        "Delete Row".into()
+        tr("Delete Row").into()
     } else {
-        format!("Delete {} Rows", r.rows())
+        format!("删除 {} 行", r.rows())
     };
     let cols = if r.cols() == 1 {
-        "Delete Column".into()
+        tr("Delete Column").into()
     } else {
-        format!("Delete {} Columns", r.cols())
+        format!("删除 {} 列", r.cols())
     };
     let m = add(
         PopupMenu::new(),
         &[
-            ("cut", "Cut"),
-            ("copy", "Copy"),
-            ("paste", "Paste"),
+            ("cut", tr("Cut")),
+            ("copy", tr("Copy")),
+            ("paste", tr("Paste")),
             ("", ""),
-            ("row-above", "Insert Row Above"),
-            ("row-below", "Insert Row Below"),
-            ("col-left", "Insert Column Before"),
-            ("col-right", "Insert Column After"),
+            ("row-above", tr("Insert Row Above")),
+            ("row-below", tr("Insert Row Below")),
+            ("col-left", tr("Insert Column Before")),
+            ("col-right", tr("Insert Column After")),
             ("", ""),
         ],
     );
@@ -599,8 +601,8 @@ pub fn cell_menu(app: &App) -> PopupMenu {
         add_sorts(m, app),
         &[
             ("", ""),
-            ("clear", "Clear Contents"),
-            ("clear-style", "Clear Formatting"),
+            ("clear", tr("Clear Contents")),
+            ("clear-style", tr("Clear Formatting")),
             ("delete-rows", &rows),
             ("delete-cols", &cols),
         ],
@@ -611,41 +613,41 @@ pub fn format_menu(app: &App) -> PopupMenu {
     let now = app.shown_format();
     let item = |id: &str, title: &str, f: Format| PopupItem::new(id, title).checked(now == f);
     PopupMenu::new()
-        .item(item("auto", "Automatic", Format::Auto))
-        .item(item("number", "Number", Format::Number))
-        .item(item("currency", "Currency", Format::Currency))
-        .item(item("percent", "Percent", Format::Percent))
-        .item(item("date", "Date", Format::Date))
-        .item(item("text", "Plain Text", Format::Text))
+        .item(item("auto", tr("Automatic"), Format::Auto))
+        .item(item("number", tr("Number"), Format::Number))
+        .item(item("currency", tr("Currency"), Format::Currency))
+        .item(item("percent", tr("Percent"), Format::Percent))
+        .item(item("date", tr("Date"), Format::Date))
+        .item(item("text", tr("Plain Text"), Format::Text))
         .separator()
-        .item(PopupItem::new("more-decimals", "More Decimals"))
-        .item(PopupItem::new("fewer-decimals", "Fewer Decimals"))
+        .item(PopupItem::new("more-decimals", tr("More Decimals")))
+        .item(PopupItem::new("fewer-decimals", tr("Fewer Decimals")))
 }
 
 pub fn total_menu() -> PopupMenu {
     add(
         PopupMenu::new(),
         &[
-            ("sum", "Sum"),
-            ("average", "Average"),
-            ("count", "Count"),
-            ("min", "Minimum"),
-            ("max", "Maximum"),
+            ("sum", tr("Sum")),
+            ("average", tr("Average")),
+            ("count", tr("Count")),
+            ("min", tr("Minimum")),
+            ("max", tr("Maximum")),
         ],
     )
 }
 
 pub fn more_menu(app: &App) -> PopupMenu {
     let m = PopupMenu::new()
-        .item(PopupItem::new("header", "Keep First Row in View").checked(app.sheet().header))
+        .item(PopupItem::new("header", tr("Keep First Row in View")).checked(app.sheet().header))
         .separator();
     let m = add_sorts(m, app).separator();
     #[cfg(not(target_arch = "wasm32"))]
     let m = m
-        .item(PopupItem::new("import", "Import CSV…"))
-        .item(PopupItem::new("export", "Export CSV…"));
-    m.item(PopupItem::new("copy-csv", "Copy Table as CSV"))
+        .item(PopupItem::new("import", tr("Import CSV…")))
+        .item(PopupItem::new("export", tr("Export CSV…")));
+    m.item(PopupItem::new("copy-csv", tr("Copy Table as CSV")))
         .separator()
-        .item(PopupItem::new("duplicate", "Duplicate Table"))
-        .item(PopupItem::new("delete", "Delete Table").destructive(true))
+        .item(PopupItem::new("duplicate", tr("Duplicate Table")))
+        .item(PopupItem::new("delete", tr("Delete Table")).destructive(true))
 }

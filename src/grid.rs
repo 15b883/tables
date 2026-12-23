@@ -12,6 +12,7 @@ use crate::actions;
 use crate::app::{App, Hold};
 use crate::edit::Place;
 use crate::engine::{Format, HAlign, Pos, Rect, Sheet, Value, col_name, parse, value};
+use crate::l10n::tr;
 use crate::theme::{Theme, cell_font, font, text_width};
 
 pub const ROW_H: f32 = 26.0;
@@ -671,7 +672,11 @@ fn marks(app: &App, t: &Theme, layer: Layer) -> Vec<El> {
         && (layer.rows.0..layer.rows.1).contains(&r.max.row)
         && let Some(at) = handle
     {
-        out.push(fill_handle(t, at).key("fill-handle").label("Fill handle"));
+        out.push(
+            fill_handle(t, at)
+                .key("fill-handle")
+                .label(tr("Fill handle")),
+        );
     }
     out
 }
@@ -741,7 +746,7 @@ fn editor(app: &App, t: &Theme, layer: Layer, p: Pos, place: Place) -> El {
         .child(
             text_input(&app.input, cell_font(style.bold, style.italic))
                 .key(Place::Cell.key())
-                .label(format!("Edit {p}"))
+                .label(format!("编辑 {p}"))
                 .single_line()
                 .color(ink)
                 .caret(t.accent, t.accent.alpha(0.25))
@@ -766,7 +771,7 @@ fn letters(app: &App, t: &Theme) -> Vec<El> {
         out.push(
             heading(t, on, col_name(c))
                 .key(format!("col-{c}"))
-                .label(format!("Column {}", col_name(c)))
+                .label(format!("列 {}", col_name(c)))
                 .absolute(x, 0.0)
                 .size(w, HEAD_H),
         );
@@ -818,7 +823,7 @@ pub fn view(app: &App, t: &Theme, kit: &Kit, hair: f32) -> El {
     let body = el()
         .key("cells")
         .role("grid")
-        .label("Cells")
+        .label(tr("Cells"))
         .absolute(GUTTER, 0.0)
         .size(width, height)
         .cursor(Cursor::Default)
@@ -839,7 +844,7 @@ pub fn view(app: &App, t: &Theme, kit: &Kit, hair: f32) -> El {
         let on = (sel.min.row..=sel.max.row).contains(&r);
         heading(t, on, (r + 1).to_string())
             .key(format!("row-{r}"))
-            .label(format!("Row {}", r + 1))
+            .label(format!("第 {} 行", r + 1))
             .absolute(0.0, y)
             .size(GUTTER, ROW_H)
     });
@@ -872,7 +877,7 @@ pub fn view(app: &App, t: &Theme, kit: &Kit, hair: f32) -> El {
     }
     let mut corner = el()
         .key("corner")
-        .label("Select all")
+        .label(tr("Select all"))
         .size(GUTTER, top)
         .fill(t.header)
         .sticky_left(0.0)
@@ -914,7 +919,7 @@ pub fn view(app: &App, t: &Theme, kit: &Kit, hair: f32) -> El {
                 .child(
                     fill_handle(t, (8.0, 8.0))
                         .key("fill-handle")
-                        .label("Fill handle"),
+                        .label(tr("Fill handle")),
                 ),
         );
     }
