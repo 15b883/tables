@@ -20,13 +20,15 @@ Tables 使用 Rust 和 [Rune](https://github.com/anomalyco/rune) 编写。
 
 ## 安装
 
-在 Apple 芯片的 Mac 上构建：
+下载 [Tables.dmg](https://github.com/15b883/tables/releases/latest/download/Tables.dmg)，打开后把 Tables 拖进“应用程序”文件夹。需要 Apple 芯片的 Mac。
+
+这个安装包没有 Apple 公证。如果系统拦截，在“应用程序”里按住 Control 点 Tables，再选择“打开”。
+
+也可以自己构建：
 
 ```bash
 scripts/mac-app.sh
 ```
-
-构建结果是 `dist/Tables.app`，拖进“应用程序”文件夹即可。
 
 [上游安装包](https://github.com/taylorotwell/tables/releases/latest/download/Tables.zip) 仍是英文界面。
 
